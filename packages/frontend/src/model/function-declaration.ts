@@ -140,6 +140,15 @@ export class FunctionDeclaration implements Declaration {
     }
 
     emitDeclaration(context: Context): SemanticResult {
+        const unknownAnnotations = this.annotations.filter((a) => a !== '@open')
+        if (unknownAnnotations.length > 0)
+            return SemanticErrorResult.failure(
+                `Unknown annotation: ${this.annotations[0]}`,
+                this.span ?? {
+                    start: { line: 1, column: 1 },
+                    end: { line: 1, column: 1 },
+                },
+            )
         this.registerDeclaration(context)
         if (this.result) {
             const isolation = this.resultIsolationLevel(context)

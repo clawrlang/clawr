@@ -135,6 +135,42 @@ describe('FunctionDeclaration', () => {
         })
     })
 
+    it('rejects unknown annotations', () => {
+        const context = util.newSemanticContext()
+
+        const funcDecl = FunctionDeclaration.create({
+            annotations: ['@unknown'],
+            baseName: 'myFunction',
+            parameters: [],
+            result: undefined,
+            implementation: {
+                kind: 'body',
+                statements: [],
+            },
+        })
+
+        const result = funcDecl.emitDeclaration(context)
+        expect(result.isError || result.value).toBeTrue()
+    })
+
+    it('accepts known annotations', () => {
+        const context = util.newSemanticContext()
+
+        const funcDecl = FunctionDeclaration.create({
+            annotations: ['@open'],
+            baseName: 'myFunction',
+            parameters: [],
+            result: undefined,
+            implementation: {
+                kind: 'body',
+                statements: [],
+            },
+        })
+
+        const result = funcDecl.emitDeclaration(context)
+        expect(result.isError && result.error).toBeFalse()
+    })
+
     it('throws if returning SHARED as UNIQUE', () => {
         const context = util.newSemanticContext()
         context.scope.rootScope.addDataDeclaration(

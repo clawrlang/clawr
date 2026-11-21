@@ -37,24 +37,24 @@ export class FunctionDeclarationParser implements DeclarationParser<FunctionDecl
     ): FunctionDeclaration {
         const annotations = this.parseAnnotations(stream)
 
-        const isExtern = stream.isNext('KEYWORD', 'extern')
-        const firstToken = isExtern
+        const hasExternToken = stream.isNext('KEYWORD', 'extern')
+        const externToken = hasExternToken
             ? stream.expect('KEYWORD', 'extern')
             : undefined
-        if (isExtern && !allowExtern)
+        if (hasExternToken && !allowExtern)
             throw SourceError.create({
                 message: '`extern` is only allowed on top-level functions',
-                span: { ...firstToken! },
+                span: { ...externToken! },
             })
         const funcToken = stream.expect('KEYWORD', 'func')
-        const start = (firstToken ?? funcToken).start
+        const start = (externToken ?? funcToken).start
         const nameToken = stream.expect('IDENTIFIER')
         const baseName = nameToken.identifier
 
         const parameters = this.parseParameters(stream)
         const result = this.parseReturnType(stream)
 
-        if (isExtern)
+        if (hasExternToken)
             return FunctionDeclaration.create({
                 annotations,
                 baseName,

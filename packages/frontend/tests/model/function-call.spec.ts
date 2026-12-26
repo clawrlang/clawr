@@ -76,22 +76,128 @@ describe('@helper method access', () => {
         ).toThrow('@helper method new() can only be called through self')
     })
 
-    it('allows a supertype helper initializer to initialize self', () => {
+    it('rejects calling a supertype helper initializer', () => {
         expect(() =>
             compile(`
                 object Parent { init: @helper func new() => {} }
                 object Child: Parent { init: func new() => {Parent.new()} }
             `),
+        ).toThrow('@helper initializer new() is private to Parent')
+    })
+
+    it.each([
+        'object Child: Parent { func use() { self.secret() } }',
+        'object Child: Parent { func use() -> integer => self.secret() }',
+        'object Child: Parent {} extension Child { func use() { self.secret() } }',
+        'object Middle: Parent {} object Child: Middle { func use() { self.secret() } }',
+    ])('rejects inherited helper calls through self: %s', (child) => {
+        expect(() =>
+            compile(`
+                object Parent { @helper func secret() -> integer => 1 }
+                ${child}
+            `),
+        ).toThrow('@helper method secret() is private to Parent')
+    })
+
+    it('rejects inherited helper extension calls through self', () => {
+        expect(() =>
+            compile(`
+                object Parent {}
+                extension Parent { @helper func secret() {} }
+                object Child: Parent { func use() { self.secret() } }
+            `),
+        ).toThrow('@helper method secret() is private to Parent')
+    })
+
+    it.each([
+        [
+            'object Parent { @helper func secret() => 1 }',
+            'object Child: Parent { @helper func secret() => 2 func use() => self.secret() }',
+        ],
+        [
+            'object Parent { @helper func secret() => 1 }',
+            'object Child: Parent { func secret() => 2 func use() => self.secret() }',
+        ],
+        [
+            'object Parent { @helper func secret() => 1 }',
+            'object Child: Parent {} extension Child { @helper func secret() => 2 func use() => self.secret() }',
+        ],
+        [
+            'object Parent {} extension Parent { @helper func secret() => 1 }',
+            'object Child: Parent { @helper func secret() => 2 func use() => self.secret() }',
+        ],
+        [
+            'object Parent {} extension Parent { @helper func secret() => 1 }',
+            'object Child: Parent {} extension Child { @helper func secret() => 2 func use() => self.secret() }',
+        ],
+    ])(
+        'treats a subclass method as separate from its ancestor helper',
+        (parent, child) => {
+            expect(() => compile(`${parent} ${child}`)).not.toThrow()
+        },
+    )
+
+    it('does not inherit mutability from a separate ancestor helper', () => {
+        expect(() =>
+            compile(`
+                trait T { func secret() }
+                object Parent {}
+                extension Parent { mutating: @helper func secret() {} }
+                object Child: Parent, T { func secret() {} }
+                func use(_ value: Child) { value.secret() }
+            `),
         ).not.toThrow()
     })
 
-    it('allows an inherited helper to be called through self', () => {
-        expect(() =>
-            compile(`
-                object Parent { @helper func secret() {} }
-                object Child: Parent { func use() { self.secret() } }
-            `),
-        ).not.toThrow()
+    it('statically dispatches helpers without adding them to inheritance slots', () => {
+        const module = compile(`
+            object Parent {
+                @helper func secret() => 1
+                func use() => self.secret()
+            }
+            object Child: Parent {
+                @helper func secret() => 2
+                func useChild() => self.secret()
+            }
+        `)
+        if (!module.declarations) throw new Error('Missing declarations')
+        const parent = module.declarations.find(
+            (declaration) =>
+                declaration.kind === 'RC_TYPE_DECL' &&
+                declaration.name === 'Parent',
+        )
+        const child = module.declarations.find(
+            (declaration) =>
+                declaration.kind === 'RC_TYPE_DECL' &&
+                declaration.name === 'Child',
+        )
+        expect(parent).toMatchObject({
+            dispatchTable: [{ slot: { baseName: 'use' } }],
+            methods: [
+                { baseName: 'secret' },
+                {
+                    baseName: 'use',
+                    body: [
+                        {
+                            kind: 'RETURN',
+                            value: {
+                                kind: 'CALL',
+                                receiver: { dispatch: 'direct' },
+                            },
+                        },
+                    ],
+                },
+            ],
+        })
+        expect(child).toMatchObject({
+            dispatchTable: [
+                {
+                    slot: { baseName: 'use' },
+                    implementation: { name: 'Parent' },
+                },
+                { slot: { baseName: 'useChild' } },
+            ],
+        })
     })
 
     it.each([

@@ -1,0 +1,19 @@
+object Parent {
+    @helper func secret() => 11
+    func fromParent() => self.secret()
+init:
+    func new() => {}
+}
+
+object Child: Parent {
+    @helper func secret() => 22
+    func fromChild() => self.secret()
+init:
+    func new() => {Parent.new()}
+}
+
+@main {
+    const child: Child = {Child.new()}
+    print(child.fromParent())
+    print(child.fromChild())
+}

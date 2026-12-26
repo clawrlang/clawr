@@ -171,7 +171,11 @@ export class FunctionCall implements Expression, Statement {
                     )
 
             const method = found?.declaration ?? dataMethod!
-            const access = this.checkHelperAccess(method, context)
+            const access = this.checkHelperAccess(
+                method,
+                found?.owner.name ?? dataDecl!.name,
+                context,
+            )
             if (access.isError) return access
             const methodContext = found
                 ? found.owner.injectSelf(context)
@@ -277,7 +281,11 @@ export class FunctionCall implements Expression, Statement {
                     )
 
             const method = found?.declaration ?? dataMethod!
-            const access = this.checkHelperAccess(method, context)
+            const access = this.checkHelperAccess(
+                method,
+                found?.owner.name ?? dataDecl!.name,
+                context,
+            )
             if (access.isError) return access
             const methodContext = found
                 ? found.owner.injectSelf(context)
@@ -686,9 +694,10 @@ export class FunctionCall implements Expression, Statement {
                 'Methods involving Self cannot be called on a trait-typed value',
                 this.span,
             )
+        const found = object?.lookupMethod(this.name, context)
         const declaration =
             requirement ??
-            object?.lookupMethod(this.name, context)?.declaration ??
+            found?.declaration ??
             data?.lookupMethod(this.name, context) ??
             object?.initializer(this.name)
         if (!declaration)
@@ -697,7 +706,9 @@ export class FunctionCall implements Expression, Statement {
                 this.span,
             )
         if (declaration instanceof FunctionDeclaration) {
-            const access = this.checkHelperAccess(declaration, context)
+            const owner = found?.owner.name ?? data?.name ?? object?.name
+            if (!owner) throw new Error('Method declaration has no owner')
+            const access = this.checkHelperAccess(declaration, owner, context)
             if (access.isError) return access
         }
         return Result.value(declaration)
@@ -705,20 +716,29 @@ export class FunctionCall implements Expression, Statement {
 
     private checkHelperAccess(
         declaration: FunctionDeclaration,
+        owner: TypeName,
         context: Context,
     ): SemanticResult {
-        if (
-            declaration.annotations.includes('@helper') &&
-            !(
+        if (declaration.annotations.includes('@helper')) {
+            if (!(
                 this.recipient instanceof VariableReference &&
                 this.recipient.name === 'self' &&
                 context.scope.isSelfReference()
+            ))
+                return SemanticErrorResult.failure(
+                    `@helper method ${this.name.toString()} can only be called through self`,
+                    this.span,
+                )
+            const selfType = context.scope.selfVariable()?.type
+            if (
+                !(selfType instanceof RCTypeSet) ||
+                selfType.type.canonical() !== owner.canonical()
             )
-        )
-            return SemanticErrorResult.failure(
-                `@helper method ${this.name.toString()} can only be called through self`,
-                this.span,
-            )
+                return SemanticErrorResult.failure(
+                    `@helper method ${this.name.toString()} is private to ${owner.name}`,
+                    this.span,
+                )
+        }
         return Result.ok
     }
 
@@ -743,10 +763,15 @@ export class FunctionCall implements Expression, Statement {
                 `The initializer must belong to the supertype ${superType.name}`,
                 this.span,
             )
-        const argsResult = this.argumentsToCIR(
-            context,
-            context.scope.objectDeclaration(superType)?.initializer(this.name),
-        )
+        const initializer = context.scope
+            .objectDeclaration(superType)
+            ?.initializer(this.name)
+        if (initializer?.annotations.includes('@helper'))
+            return SemanticErrorResult.failure(
+                `@helper initializer ${this.name.toString()} is private to ${superType.name}`,
+                this.span,
+            )
+        const argsResult = this.argumentsToCIR(context, initializer)
         if (argsResult.isError) return argsResult
 
         context.scope.emitted.push({
@@ -810,7 +835,11 @@ export class FunctionCall implements Expression, Statement {
             return 'direct'
         const decl = context.scope.objectDeclaration(type.value.type)
         const found = decl?.lookupMethod(this.name, context)
-        if (found?.isExtension) return 'direct'
+        if (
+            found?.isExtension ||
+            found?.declaration.annotations.includes('@helper')
+        )
+            return 'direct'
         return found && decl?.isPolymorphic(context) ? 'inherited' : 'direct'
     }
 

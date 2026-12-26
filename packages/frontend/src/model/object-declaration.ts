@@ -201,36 +201,28 @@ export class ObjectDeclaration implements Declaration {
     }
 
     isMutatingMethod(name: FunctionName, context: Context): boolean {
-        return (
-            this.mutating.some(
-                (method) => method.name().toString() === name.toString(),
-            ) ||
-            context.scope
+        const own = this.method(name)
+        if (own) return this.mutating.includes(own)
+        const extension = this.extensionMethod(name, context)
+        if (extension)
+            return context.scope
                 .extensionDeclarations(this.name)
-                .some((extension) =>
-                    extension.mutating.some(
-                        (method) =>
-                            method.name().toString() === name.toString(),
-                    ),
-                ) ||
-            !!this.superDeclaration(context)?.isMutatingMethod(name, context)
-        )
+                .some((candidate) => candidate.mutating.includes(extension))
+        return !!this.superDeclaration(context)?.isMutatingMethod(name, context)
     }
 
     isExtensionMutatingMethod(name: FunctionName, context: Context): boolean {
-        return (
-            context.scope
+        if (this.method(name)) return false
+        const extension = this.extensionMethod(name, context)
+        if (extension)
+            return context.scope
                 .extensionDeclarations(this.name)
-                .some((extension) =>
-                    extension.mutating.some(
-                        (method) =>
-                            method.name().toString() === name.toString(),
-                    ),
-                ) ||
-            !!this.superDeclaration(context)?.isExtensionMutatingMethod(
+                .some((candidate) => candidate.mutating.includes(extension))
+        return (
+            this.superDeclaration(context)?.isExtensionMutatingMethod(
                 name,
                 context,
-            )
+            ) ?? false
         )
     }
 
@@ -457,8 +449,16 @@ export class ObjectDeclaration implements Declaration {
                 slots.push({ ...entry, implementation: self })
             }
         }
-        for (const method of methods)
-            if (!inherited.some((entry) => sameName(method, entry.slot)))
+        for (const method of methods) {
+            const name = FunctionName.create({
+                baseName: method.baseName,
+                labels: method.labels,
+                arity: method.parameters.length,
+            })
+            if (
+                !this.method(name)?.annotations.includes('@helper') &&
+                !inherited.some((entry) => sameName(method, entry.slot))
+            )
                 slots.push({
                     slot: {
                         baseName: method.baseName,
@@ -469,6 +469,7 @@ export class ObjectDeclaration implements Declaration {
                     declaredIn: self,
                     implementation: self,
                 })
+        }
         return Result.value(slots)
     }
 

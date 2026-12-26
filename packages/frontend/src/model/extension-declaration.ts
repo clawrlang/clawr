@@ -83,6 +83,7 @@ export class ExtensionDeclaration implements Declaration {
             const name = method.name().toString()
             const inheritedMemberConflict =
                 !!object &&
+                !method.annotations.includes('@helper') &&
                 context.scope.rootScope
                     .objectDeclarations()
                     .some(
@@ -103,14 +104,30 @@ export class ExtensionDeclaration implements Declaration {
                         return (
                             !!candidate &&
                             candidate !== object &&
-                            (candidate.isSubtypeOf(object.name, context) ||
-                                object.isSubtypeOf(candidate.name, context)) &&
                             [...extension.methods, ...extension.mutating].some(
                                 (existing) =>
-                                    existing.name().toString() === name,
+                                    existing.name().toString() === name &&
+                                    ((candidate.isSubtypeOf(
+                                        object.name,
+                                        context,
+                                    ) &&
+                                        !method.annotations.includes(
+                                            '@helper',
+                                        )) ||
+                                        (object.isSubtypeOf(
+                                            candidate.name,
+                                            context,
+                                        ) &&
+                                            !existing.annotations.includes(
+                                                '@helper',
+                                            ))),
                             )
                         )
                     })
+            const existingObjectMethod = object?.lookupMethod(
+                method.name(),
+                context,
+            )
             if (
                 names.has(name) ||
                 previous.some((extension) =>
@@ -118,7 +135,11 @@ export class ExtensionDeclaration implements Declaration {
                         (existing) => existing.name().toString() === name,
                     ),
                 ) ||
-                object?.lookupMethod(method.name(), context) ||
+                (existingObjectMethod &&
+                    (existingObjectMethod.owner === object ||
+                        !existingObjectMethod.declaration.annotations.includes(
+                            '@helper',
+                        ))) ||
                 data?.lookupMethod(method.name(), context, false) ||
                 inheritedMemberConflict ||
                 inheritedExtensionConflict

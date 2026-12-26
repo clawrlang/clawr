@@ -1,3 +1,4 @@
+import { TokenStream } from '@/lexer'
 import { FunctionCall } from '@/model/function-call'
 import { FunctionDeclaration } from '@/model/function-declaration'
 import { ISOLATED, SHARED, UNIQUE } from '@/model/isolation-level'
@@ -6,9 +7,114 @@ import { ObjectDeclaration } from '@/model/object-declaration'
 import { Parameter } from '@/model/parameter'
 import { Scope } from '@/model/scope'
 import { RCTypeSet, StringSet } from '@/model/value-set'
+import { ModuleParser } from '@/parser/module-parser'
 import { createStandardLibraryScope } from '@/stdlib'
 import * as util from '@@/util'
 import { describe, expect, it, test } from 'bun:test'
+
+function compile(code: string) {
+    return ModuleParser.create({})
+        .parse(TokenStream.read(code))
+        .toCIR(util.newSemanticContext())
+}
+
+describe('@helper method access', () => {
+    it('allows self calls in objects and extensions and leaves free functions unchanged', () => {
+        expect(() =>
+            compile(`
+                @helper func free() {}
+                object O {
+                    @helper func secret() -> integer => 1
+                    func use() -> integer => self.secret()
+                    func run() { self.secret() free() }
+                }
+                data D {}
+                extension D {
+                    @helper func secret() -> integer => 1
+                    func use() -> integer => self.secret()
+                }
+            `),
+        ).not.toThrow()
+    })
+
+    it.each([
+        ['a statement', 'func use(_ value: O) { value.secret() }'],
+        ['an expression', 'func use(_ value: O) -> integer => value.secret()'],
+        ['a self parameter', 'func use(_ self: O) { self.secret() }'],
+        [
+            'a shadowing parameter',
+            'extension O { func use(_ self: O) { self.secret() } }',
+        ],
+    ])('rejects access via %s', (_description, caller) => {
+        expect(() =>
+            compile(`
+                object O { @helper func secret() -> integer => 1 }
+                ${caller}
+            `),
+        ).toThrow('@helper method secret() can only be called through self')
+    })
+
+    it('rejects external calls to helper extension methods', () => {
+        expect(() =>
+            compile(`
+                data D {}
+                extension D { @helper func secret() {} }
+                func use(_ value: D) { value.secret() }
+            `),
+        ).toThrow('@helper method secret() can only be called through self')
+    })
+
+    it.each([
+        '@main { const value: O = {O.new()} }',
+        '@main { mut value: O = {} value = {O.new()} }',
+    ])('rejects helper initializer calls in %s', (caller) => {
+        expect(() =>
+            compile(`
+                object O { init: @helper func new() => {} }
+                ${caller}
+            `),
+        ).toThrow('@helper method new() can only be called through self')
+    })
+
+    it('allows a supertype helper initializer to initialize self', () => {
+        expect(() =>
+            compile(`
+                object Parent { init: @helper func new() => {} }
+                object Child: Parent { init: func new() => {Parent.new()} }
+            `),
+        ).not.toThrow()
+    })
+
+    it('allows an inherited helper to be called through self', () => {
+        expect(() =>
+            compile(`
+                object Parent { @helper func secret() {} }
+                object Child: Parent { func use() { self.secret() } }
+            `),
+        ).not.toThrow()
+    })
+
+    it.each([
+        'trait T { func secret() } object O: T { @helper func secret() {} }',
+        'trait T { func secret() } data D {} extension D: T { @helper func secret() {} }',
+        'trait T { func secret() } object O {} extension O: T { @helper func secret() {} }',
+    ])('rejects a helper as an interface implementation: %s', (code) => {
+        expect(() => compile(code)).toThrow(
+            '@helper method secret cannot implement a trait or role requirement',
+        )
+    })
+
+    it('rejects a helper overriding a public method', () => {
+        expect(() =>
+            compile(`
+                object Parent { func secret() {} }
+                object Child: Parent { @helper func secret() {} }
+            `),
+        ).toThrow(
+            '@helper method Child.secret cannot override a non-helper method',
+        )
+    })
+})
 
 describe('FunctionCall', () => {
     it('reports isolated string results for declared, inferred, and trait calls', () => {

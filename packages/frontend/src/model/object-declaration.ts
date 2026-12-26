@@ -430,6 +430,24 @@ export class ObjectDeclaration implements Declaration {
             const override = methods.find((m) => sameName(m, entry.slot))
             if (!override) {
                 slots.push(entry)
+                continue
+            }
+
+            const name = FunctionName.create({
+                baseName: override.baseName,
+                labels: override.labels,
+                arity: override.parameters.length,
+            })
+            if (
+                this.method(name)?.annotations.includes('@helper') &&
+                !this.superDeclaration(context)
+                    ?.lookupMethod(name, context)
+                    ?.declaration.annotations.includes('@helper')
+            ) {
+                return SemanticErrorResult.failure(
+                    `@helper method ${this.name.name}.${override.baseName} cannot override a non-helper method`,
+                    this.span,
+                )
             } else if (!sameSignature(override, entry.slot)) {
                 return SemanticErrorResult.failure(
                     `Method ${this.name.name}.${override.baseName} must have the same signature as the method it overrides`,
@@ -582,6 +600,16 @@ export class ObjectDeclaration implements Declaration {
                 if (!implementation)
                     return SemanticErrorResult.failure(
                         `${this.name.name} does not implement ${name}.${requirement.baseName}`,
+                        this.span,
+                    )
+                if (
+                    this.lookupMethod(
+                        method.name(),
+                        context,
+                    )?.declaration.annotations.includes('@helper')
+                )
+                    return SemanticErrorResult.failure(
+                        `@helper method ${requirement.baseName} cannot implement a trait or role requirement`,
                         this.span,
                     )
                 if (this.isExtensionMutatingMethod(method.name(), context))

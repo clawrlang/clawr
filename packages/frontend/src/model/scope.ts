@@ -117,6 +117,7 @@ class RootScope {
 
 export class Scope {
     private readonly variables: Map<string, Variable> = new Map()
+    private selfBinding?: Variable
     private readonly bindingNames: Map<string, string> = new Map()
     private readonly types: Map<string, DataDeclaration | ObjectDeclaration> =
         new Map()
@@ -299,11 +300,24 @@ export class Scope {
     }
 
     addSelfVariable(type: TypeName) {
-        this.addVariableDeclaration('self', {
+        const self: Variable = {
             isImmutable: false,
             isolationLevel: SHARED,
             type: RCTypeSet.create({ type }),
-        })
+        }
+        this.addVariableDeclaration('self', self)
+        this.selfBinding = self
+    }
+
+    isSelfReference(): boolean {
+        const variable = this.variableDeclaration('self')
+        if (!variable) return false
+        let scope: Scope | undefined = this
+        while (scope) {
+            if (scope.selfBinding === variable) return true
+            scope = scope.parentScope
+        }
+        return false
     }
 
     releaseVariables() {

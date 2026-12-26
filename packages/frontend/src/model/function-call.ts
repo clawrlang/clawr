@@ -171,6 +171,8 @@ export class FunctionCall implements Expression, Statement {
                     )
 
             const method = found?.declaration ?? dataMethod!
+            const access = this.checkHelperAccess(method, context)
+            if (access.isError) return access
             const methodContext = found
                 ? found.owner.injectSelf(context)
                 : dataDecl!.injectSelf(context)
@@ -275,6 +277,8 @@ export class FunctionCall implements Expression, Statement {
                     )
 
             const method = found?.declaration ?? dataMethod!
+            const access = this.checkHelperAccess(method, context)
+            if (access.isError) return access
             const methodContext = found
                 ? found.owner.injectSelf(context)
                 : dataDecl!.injectSelf(context)
@@ -692,7 +696,30 @@ export class FunctionCall implements Expression, Statement {
                 `Method declaration not found: ${this.name.toString()}`,
                 this.span,
             )
+        if (declaration instanceof FunctionDeclaration) {
+            const access = this.checkHelperAccess(declaration, context)
+            if (access.isError) return access
+        }
         return Result.value(declaration)
+    }
+
+    private checkHelperAccess(
+        declaration: FunctionDeclaration,
+        context: Context,
+    ): SemanticResult {
+        if (
+            declaration.annotations.includes('@helper') &&
+            !(
+                this.recipient instanceof VariableReference &&
+                this.recipient.name === 'self' &&
+                context.scope.isSelfReference()
+            )
+        )
+            return SemanticErrorResult.failure(
+                `@helper method ${this.name.toString()} can only be called through self`,
+                this.span,
+            )
+        return Result.ok
     }
 
     /**

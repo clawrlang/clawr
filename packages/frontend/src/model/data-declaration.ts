@@ -278,6 +278,15 @@ export class DataDeclaration implements Declaration {
                             extension.span,
                         )
                     if (
+                        implementationDeclaration?.annotations.includes(
+                            '@helper',
+                        )
+                    )
+                        return SemanticErrorResult.failure(
+                            `@helper method ${requirement.baseName} cannot implement a trait or role requirement`,
+                            extension.span,
+                        )
+                    if (
                         extensions.some((candidate) =>
                             candidate.mutating.some(
                                 (method) =>

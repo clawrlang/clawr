@@ -56,10 +56,12 @@ export class Assignment implements Statement {
         const cirResults = this.emitCIRStatements(context)
         if (cirResults.isError) return cirResults
 
-        if (this.value instanceof DataLiteral && this.value.initializerCall)
-            this.value.initializerCall
+        if (this.value instanceof DataLiteral && this.value.initializerCall) {
+            const result = this.value.initializerCall
                 .withTarget(this.target)
                 .emitStatement(context)
+            if (result.isError) return result
+        }
 
         return this.target.setCurrentValue(
             context,

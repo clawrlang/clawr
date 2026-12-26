@@ -169,8 +169,8 @@ export class VariableDeclaration implements Statement, Declaration {
         if (
             this.initialValue instanceof DataLiteral &&
             this.initialValue.initializerCall
-        )
-            this.initialValue.initializerCall
+        ) {
+            const result = this.initialValue.initializerCall
                 .withTarget(
                     VariableReference.create({
                         name: this.name,
@@ -178,6 +178,8 @@ export class VariableDeclaration implements Statement, Declaration {
                     }),
                 )
                 .emitStatement(context)
+            if (result.isError) return result
+        }
 
         return Result.ok
     }

@@ -140,15 +140,9 @@ export class FunctionDeclaration implements Declaration {
     }
 
     emitDeclaration(context: Context): SemanticResult {
-        const unknownAnnotations = this.annotations.filter((a) => a !== '@open')
-        if (unknownAnnotations.length > 0)
-            return SemanticErrorResult.failure(
-                `Unknown annotation: ${this.annotations[0]}`,
-                this.span ?? {
-                    start: { line: 1, column: 1 },
-                    end: { line: 1, column: 1 },
-                },
-            )
+        const annotations = this.validateAnnotations()
+        if (annotations.isError) return annotations
+
         this.registerDeclaration(context)
         if (this.result) {
             const isolation = this.resultIsolationLevel(context)
@@ -213,6 +207,9 @@ export class FunctionDeclaration implements Declaration {
     emitMethod(
         context: Context,
     ): SemanticResult<cir.Declaration & { kind: 'FUNCTION_DECL' }> {
+        const annotations = this.validateAnnotations()
+        if (annotations.isError) return annotations
+
         if (this.implementation.kind === 'extern')
             return this.externNotAllowed('Methods cannot be extern')
 
@@ -266,6 +263,9 @@ export class FunctionDeclaration implements Declaration {
             returnType: { universe: 'void' }
         }
     > {
+        const annotations = this.validateAnnotations()
+        if (annotations.isError) return annotations
+
         if (this.implementation.kind === 'extern')
             return this.externNotAllowed('Initializers cannot be extern')
         const bodyContextResult = this.makeBodyContext(context)
@@ -455,6 +455,21 @@ export class FunctionDeclaration implements Declaration {
             scope,
             returnScope: scope,
         }
+    }
+
+    validateAnnotations(): SemanticResult {
+        const unknown = this.annotations.find(
+            (annotation) => annotation !== '@open' && annotation !== '@helper',
+        )
+        if (unknown)
+            return SemanticErrorResult.failure(
+                `Unknown annotation: ${unknown}`,
+                this.span ?? {
+                    start: { line: 1, column: 1 },
+                    end: { line: 1, column: 1 },
+                },
+            )
+        return Result.ok
     }
 }
 

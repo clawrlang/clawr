@@ -233,6 +233,22 @@ describe('Function Declaration Parser', () => {
             annotations: ['@annotation1', '@annotation2'],
         })
     })
+
+    it('recognizes annotated functions without consuming their annotations', () => {
+        const stream = TokenStream.read('@arbitrary func f() {}')
+        const parser = FunctionDeclarationParser.create({})
+
+        expect(parser.isNext(stream)).toBe(true)
+        expect(parser.parse(stream).annotations).toEqual(['@arbitrary'])
+    })
+
+    it('does not recognize annotations on other declarations as functions', () => {
+        const stream = TokenStream.read('@arbitrary data D {}')
+        const parser = FunctionDeclarationParser.create({})
+
+        expect(parser.isNext(stream)).toBe(false)
+        expect(stream.isNext('ANNOTATION', '@arbitrary')).toBe(true)
+    })
 })
 
 function parseFunction(code: string) {

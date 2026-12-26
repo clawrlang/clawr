@@ -284,6 +284,15 @@ export class ObjectDeclaration implements Declaration {
         objectContext.scope.addObjectDeclaration(this)
         objectContext.scope.addSelfVariable(this.name)
 
+        if (this.opaque) {
+            const annotations = SemanticResult.collect(
+                [...this.readonly, ...this.mutating].map((method) =>
+                    method.validateAnnotations(),
+                ),
+            )
+            if (annotations.isError) return annotations
+        }
+
         const declaredMethodsResult = SemanticResult.collect(
             (this.opaque ? [] : [...this.readonly, ...this.mutating]).map((m) =>
                 m.emitMethod(objectContext),

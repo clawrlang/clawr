@@ -136,6 +136,23 @@ describe('Module Parser', () => {
         })
     })
 
+    it('parses annotated functions and extension methods alongside main', () => {
+        const result = parseModule(`
+            @unknown func f() {}
+            data Value {}
+            extension Value { @helper func method() {} }
+            @main {}
+        `)
+        expect(result).toMatchObject({
+            declarations: [
+                { baseName: 'f', annotations: ['@unknown'] },
+                { name: { name: 'Value' } },
+                { methods: [{ baseName: 'method', annotations: ['@helper'] }] },
+            ],
+            main: [],
+        })
+    })
+
     it('parses data declarations and main in the same module', () => {
         const code = `
             data MyData { }

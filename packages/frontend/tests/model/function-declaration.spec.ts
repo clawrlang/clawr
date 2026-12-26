@@ -1,11 +1,15 @@
+import { TokenStream } from '@/lexer'
 import { DataDeclaration } from '@/model/data-declaration'
 import { FunctionDeclaration } from '@/model/function-declaration'
 import { ISOLATED, SHARED } from '@/model/isolation-level'
 import { DataLiteral } from '@/model/literals'
 import { Parameter } from '@/model/parameter'
 import { ReturnStatement } from '@/model/return-statement'
+import { Scope } from '@/model/scope'
 import { IntegerSet, RCTypeSet, StringSet } from '@/model/value-set'
 import { VariableDeclaration } from '@/model/variable-declaration'
+import { ModuleParser } from '@/parser/module-parser'
+import { SourceErrorCollection } from '@/tools'
 import * as util from '@@/util'
 import * as cir from '@clawr/cir'
 import { describe, expect, it, test } from 'bun:test'
@@ -139,7 +143,7 @@ describe('FunctionDeclaration', () => {
         const context = util.newSemanticContext()
 
         const funcDecl = FunctionDeclaration.create({
-            annotations: ['@unknown'],
+            annotations: ['@open', '@unknown'],
             baseName: 'myFunction',
             parameters: [],
             result: undefined,
@@ -150,14 +154,16 @@ describe('FunctionDeclaration', () => {
         })
 
         const result = funcDecl.emitDeclaration(context)
-        expect(result.isError || result.value).toBeTrue()
+        expect(result.isError).toBeTrue()
+        if (result.isError)
+            expect(result.error.message).toBe('Unknown annotation: @unknown')
     })
 
     it('accepts known annotations', () => {
         const context = util.newSemanticContext()
 
         const funcDecl = FunctionDeclaration.create({
-            annotations: ['@open'],
+            annotations: ['@open', '@helper'],
             baseName: 'myFunction',
             parameters: [],
             result: undefined,
@@ -168,7 +174,45 @@ describe('FunctionDeclaration', () => {
         })
 
         const result = funcDecl.emitDeclaration(context)
-        expect(result.isError && result.error).toBeFalse()
+        expect(result.isSuccess).toBeTrue()
+    })
+
+    it('accepts parsed known annotations during semantic analysis', () => {
+        const scope = Scope.createRoot()
+        const module = ModuleParser.create({ scope }).parse(
+            TokenStream.read(`
+                @open func f() {}
+                object O { @open func method() {} }
+                data Value {}
+                extension Value { @open func method() {} }
+            `),
+        )
+
+        expect(() => module.toCIR({ scope })).not.toThrow()
+    })
+
+    it.each([
+        ['function', '@open @unknown func f() {}'],
+        ['method', 'object O { @unknown func f() {} }'],
+        ['initializer', 'object O { init: @unknown func new() {} }'],
+        [
+            'extension method',
+            'data Value {} extension Value { @unknown func f() {} }',
+        ],
+        ['opaque method', 'opaque service O { @unknown extern func f() }'],
+    ])('reports an unknown annotation semantically on a %s', (_kind, code) => {
+        const scope = Scope.createRoot(undefined, 'clawr')
+        const module = ModuleParser.create({ scope }).parse(
+            TokenStream.read(code),
+        )
+
+        try {
+            module.toCIR({ scope })
+            throw new Error('Expected semantic analysis to fail')
+        } catch (error) {
+            if (!(error instanceof SourceErrorCollection)) throw error
+            expect(error.message).toContain('Unknown annotation: @unknown')
+        }
     })
 
     it('throws if returning SHARED as UNIQUE', () => {

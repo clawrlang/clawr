@@ -28,7 +28,9 @@ export class FunctionDeclarationParser implements DeclarationParser<FunctionDecl
     }
 
     isNext(stream: TokenStream): boolean {
-        return stream.isNext('KEYWORD', 'func', 'extern')
+        const clone = stream.clone()
+        this.parseAnnotations(clone)
+        return clone.isNext('KEYWORD', 'func', 'extern')
     }
 
     parse(

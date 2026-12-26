@@ -58,12 +58,14 @@ export class ExtensionDeclarationParser implements DeclarationParser<ExtensionDe
         const methods = []
         while (!stream.isNext('PUNCTUATION', '}')) {
             if (!mutating && stream.isNext('KEYWORD', 'mutating')) break
-            if (!stream.isNext('KEYWORD', 'func'))
+            if (!this.functionParser.isNext(stream))
                 throw SourceError.create({
                     message: 'Extensions may only contain methods',
                     span: stream.peek()!,
                 })
-            methods.push(this.functionParser.parse(stream))
+            methods.push(
+                this.functionParser.parse(stream, { allowExtern: false }),
+            )
         }
         return methods
     }

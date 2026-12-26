@@ -159,7 +159,25 @@ describe('FunctionDeclaration', () => {
             expect(result.error.message).toBe('Unknown annotation: @unknown')
     })
 
-    it('accepts known annotations', () => {
+    it.each(['@open', '@helper'])('accepts known annotations', (a) => {
+        const context = util.newSemanticContext()
+
+        const funcDecl = FunctionDeclaration.create({
+            annotations: [a],
+            baseName: 'myFunction',
+            parameters: [],
+            result: undefined,
+            implementation: {
+                kind: 'body',
+                statements: [],
+            },
+        })
+
+        const result = funcDecl.emitDeclaration(context)
+        expect(result.isSuccess).toBeTrue()
+    })
+
+    it('rejects @open with @helper', () => {
         const context = util.newSemanticContext()
 
         const funcDecl = FunctionDeclaration.create({
@@ -174,7 +192,7 @@ describe('FunctionDeclaration', () => {
         })
 
         const result = funcDecl.emitDeclaration(context)
-        expect(result.isSuccess).toBeTrue()
+        expect(result.isSuccess).toBeFalse()
     })
 
     it('accepts parsed known annotations during semantic analysis', () => {

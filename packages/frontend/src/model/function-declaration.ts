@@ -469,6 +469,17 @@ export class FunctionDeclaration implements Declaration {
                     end: { line: 1, column: 1 },
                 },
             )
+        if (
+            this.annotations.includes('@open') &&
+            this.annotations.includes('@helper')
+        )
+            return SemanticErrorResult.failure(
+                'The same function cannot be both @open and @helper',
+                this.span ?? {
+                    start: { line: 1, column: 1 },
+                    end: { line: 1, column: 1 },
+                },
+            )
         return Result.ok
     }
 }

@@ -209,6 +209,44 @@ describe('bitfield file streams', () => {
     })
 })
 
+describe('signed LEB128 file interoperability', () => {
+    test('writes standard octets and reads independently supplied values', async () => {
+        const directory = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'clawr-sleb128-io-'),
+        )
+        try {
+            const bytes = Buffer.from([
+                0x9b, 0xf1, 0x59, 0xc0, 0x00, 0xbf, 0x7f, 0x80, 0x80, 0x80,
+                0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x7f, 0x00,
+            ])
+            fs.writeFileSync(
+                path.join(directory, 'external.bin'),
+                Buffer.concat([bytes, Buffer.from([0x55])]),
+            )
+            const fixture = path.join(__dirname, 'io/signed-leb128.clawr')
+            expect(
+                await exec(
+                    RWRC_PATH,
+                    ['build', fixture, '-o', directory],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: '', stderr: '' })
+            expect(
+                await exec(
+                    path.join(directory, 'signed-leb128'),
+                    [],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: 'true\n'.repeat(6), stderr: '' })
+            expect(fs.readFileSync(path.join(directory, 'result.bin'))).toEqual(
+                bytes,
+            )
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true })
+        }
+    })
+})
+
 describe('unsigned LEB128 file interoperability', () => {
     test('writes standard octets and reads independently supplied values', async () => {
         const directory = fs.mkdtempSync(

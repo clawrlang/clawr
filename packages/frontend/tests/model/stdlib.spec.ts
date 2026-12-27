@@ -38,6 +38,10 @@ describe('standard library declarations', () => {
                     const value = roundtrip(codec, 300)
                     const input = newMemoryBitfieldInput(0xAC02)
                     const result = readUnsignedLEB128(input, maxOctets: 2)
+                    const signedCodec: ref SignedLEB128 = {SignedLEB128.new()}
+                    const signedValue = roundtrip(signedCodec, -3)
+                    const signedInput = newMemoryBitfieldInput(0x7D)
+                    const signedResult = readSignedLEB128(signedInput, maxOctets: 1)
                 }
             `),
         ).not.toThrow()
@@ -45,6 +49,10 @@ describe('standard library declarations', () => {
             'encodeUnsignedLEB128(5)',
             'decodeUnsignedLEB128(0x05)',
             'unsignedLEB128LimitExceeded()',
+            'encodeSignedLEB128(-3)',
+            'decodeSignedLEB128(0x7D)',
+            'signedLEB128LimitExceeded()',
+            'readLEB128Bits(newMemoryBitfieldInput(0x00), maxOctets: 1)',
         ]) {
             expect(() =>
                 compile(`@main { const value = ${expression} }`),

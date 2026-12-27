@@ -1,0 +1,4 @@
+@main {
+    const input = newMemoryBitfieldInput(0xFF7F)
+    readSignedLEB128(input, maxOctets: 2)
+}

@@ -14,4 +14,9 @@ Field *encodeUnsignedLEB128(Integer *value);
 Integer *decodeUnsignedLEB128(Field *bits);
 Integer *unsignedLEB128LimitExceeded(void);
 
+/// Canonical signed LEB128 with the same ownership and termination rules.
+Field *encodeSignedLEB128(Integer *value);
+Integer *decodeSignedLEB128(Field *bits);
+Integer *signedLEB128LimitExceeded(void);
+
 #endif

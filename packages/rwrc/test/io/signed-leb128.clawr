@@ -1,0 +1,19 @@
+@main {
+    const codec: ref SignedLEB128 = {SignedLEB128.new()}
+    const output = openBitfieldFileOutput("result.bin")
+    output.write(codec.encode(-624485))
+    output.write(codec.encode(64))
+    output.write(codec.encode(-65))
+    output.write(codec.encode(-9223372036854775808))
+    output.write(codec.encode(0))
+    output.close()
+
+    const input = openBitfieldFileInput("external.bin")
+    print(readSignedLEB128(input, maxOctets: 3) == -624485)
+    print(readSignedLEB128(input, maxOctets: 2) == 64)
+    print(readSignedLEB128(input, maxOctets: 2) == -65)
+    print(readSignedLEB128(input, maxOctets: 10) == -9223372036854775808)
+    print(readSignedLEB128(input, maxOctets: 1) == 0)
+    print(readBitfieldExactly(input, count: 8) == 0x55)
+    input.close()
+}

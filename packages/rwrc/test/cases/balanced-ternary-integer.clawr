@@ -1,0 +1,45 @@
+service FixedNumber: TernaryIntegerCodec {
+    func encode(_ value: integer, width: integer) -> tritfield { return 0tT }
+    func decode(_ trits: tritfield) -> integer { return -1 }
+init:
+    func new() => {}
+}
+
+func encodeNumber(_ codec: ref TernaryIntegerCodec, _ value: integer, width: integer) -> tritfield {
+    return codec.encode(value, width: width)
+}
+
+func decodeNumber(_ codec: ref TernaryIntegerCodec, _ trits: tritfield) -> integer {
+    return codec.decode(trits)
+}
+
+@main {
+    const codec: ref BalancedTernaryInteger = {BalancedTernaryInteger.new()}
+    print(encodeNumber(codec, 2, width: 3) == 0t01T)
+    print(decodeNumber(codec, 0t0T1) == -2)
+    print(codec.encode(-13, width: 3) == 0tTTT && codec.encode(13, width: 3) == 0t111)
+    print(codec.encode(-1, width: 1) == 0tT && codec.decode(0t1) == 1)
+    print(codec.decode(0t000) == 0)
+    const tritOutput = newMemoryTritfieldOutput()
+    tritOutput.write(codec.encode(2, width: 3))
+    tritOutput.write(codec.encode(-2, width: 3))
+    const tritInput = newMemoryTritfieldInput(tritOutput.result())
+    print(codec.decode(readTritfieldExactly(tritInput, count: 3)) == 2)
+    print(codec.decode(readTritfieldExactly(tritInput, count: 3)) == -2)
+    tritInput.close()
+    tritOutput.close()
+    const wire: ref InterleavedTritPairs = {InterleavedTritPairs.new()}
+    const bitOutput = newMemoryBitfieldOutput()
+    bitOutput.write(wire.encode(codec.encode(2, width: 3)))
+    bitOutput.write(wire.encode(codec.encode(-2, width: 3)))
+    bitOutput.write(0b0000)
+    print(bitOutput.result() == 0x7130)
+    const bitInput = newMemoryBitfieldInput(bitOutput.result())
+    print(codec.decode(wire.decode(readBitfieldExactly(bitInput, count: 6))) == 2)
+    print(codec.decode(wire.decode(readBitfieldExactly(bitInput, count: 6))) == -2)
+    print(readBitfieldExactly(bitInput, count: 4) == 0b0000)
+    bitInput.close()
+    bitOutput.close()
+    const fixed: ref FixedNumber = {FixedNumber.new()}
+    print(encodeNumber(fixed, 42, width: 1) == 0tT && decodeNumber(fixed, 0t1) == -1)
+}

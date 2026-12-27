@@ -12,6 +12,12 @@ Integer *decodeUnsignedBinaryInteger(Field *bits);
 Field *encodeTwosComplementBinaryInteger(Integer *value, Integer *width);
 Integer *decodeTwosComplementBinaryInteger(Field *bits);
 
+/// Balanced ternary uses false = -1, ambiguous = 0, true = +1.
+/// Width must be positive and the value must fit; decoding requires a
+/// nonempty ternary field. Inputs are borrowed and results are owned.
+Field *encodeBalancedTernaryInteger(Integer *value, Integer *width);
+Integer *decodeBalancedTernaryInteger(Field *trits);
+
 /// Canonical unsigned LEB128, using MSB-first binary octets. Decoding consumes
 /// exactly one nonempty encoding; malformed or non-minimal encodings panic.
 Field *encodeUnsignedLEB128(Integer *value);

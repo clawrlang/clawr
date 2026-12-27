@@ -246,6 +246,43 @@ describe('interleaved trit-pair file interoperability', () => {
     })
 })
 
+describe('balanced ternary file interoperability', () => {
+    test('composes the numeric and wire codecs without implicit framing', async () => {
+        const directory = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'clawr-balanced-ternary-io-'),
+        )
+        try {
+            fs.writeFileSync(
+                path.join(directory, 'external.bin'),
+                Buffer.from([0x71, 0x30, 0xa5]),
+            )
+            const fixture = path.join(
+                __dirname,
+                'io/balanced-ternary-integer.clawr',
+            )
+            expect(
+                await exec(
+                    RWRC_PATH,
+                    ['build', fixture, '-o', directory],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: '', stderr: '' })
+            expect(
+                await exec(
+                    path.join(directory, 'balanced-ternary-integer'),
+                    [],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: 'true\n'.repeat(4), stderr: '' })
+            expect(fs.readFileSync(path.join(directory, 'result.bin'))).toEqual(
+                Buffer.from([0x71, 0x30]),
+            )
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true })
+        }
+    })
+})
+
 describe('signed binary file interoperability', () => {
     test('preserves adjacent non-octet-aligned signed values', async () => {
         const directory = fs.mkdtempSync(

@@ -1,4 +1,5 @@
 #include "fields.h"
+#include "integer_codec.h"
 #include "panic.h"
 
 #include <stdint.h>
@@ -223,6 +224,86 @@ Field *decodeInterleavedTritPairs(Field *bits) {
     if (x1)
       value->words[words + word] |= mask;
   }
+  return value;
+}
+
+static digit_t divideBalancedByThree(Integer *value) {
+  // Balanced remainders keep each quotient limb within the integer radix.
+  __int128 remainder = 0;
+  for (size_t i = value->digits->count; i > 0; i--) {
+    __int128 current = remainder * (__int128)BASE +
+                       ARRAY_ELEMENT_AT(i - 1, value->digits, digit_t);
+    __int128 quotient = current / 3;
+    remainder = current % 3;
+    if (remainder == 2) {
+      quotient++;
+      remainder = -1;
+    } else if (remainder == -2) {
+      quotient--;
+      remainder = 1;
+    }
+    if (quotient < DIGIT_MIN || quotient > DIGIT_MAX)
+      panic("Invalid balanced ternary integer quotient");
+    ARRAY_ELEMENT_AT(i - 1, value->digits, digit_t) = (digit_t)quotient;
+  }
+  return (digit_t)remainder;
+}
+
+__attribute__((visibility("default")))
+Field *encodeBalancedTernaryInteger(Integer *value, Integer *width) {
+  if (!value || !width)
+    panic("Balanced ternary encoding requires a value and width");
+  size_t count = Field¸sizeInteger(width);
+  if (!count)
+    panic("Balanced ternary encoding requires a positive width");
+  Field *trits = newField(FIELD_TERNARY, count);
+  size_t words = wordCount(count);
+  for (size_t i = 0; i < words; i++)
+    trits->words[i] = ~(BinaryWord)0;
+  maskPadding(trits);
+
+  Integer *remaining = retainRC(value);
+  mutateRC(remaining);
+  mutateRC(remaining->digits);
+  size_t position = 0;
+  while (position < count &&
+         Integer¸compare(remaining, &Integer¸zero) != 0) {
+    digit_t digit = divideBalancedByThree(remaining);
+    BinaryWord mask = (BinaryWord)1 << (position % LANES_PER_WORD);
+    size_t word = position / LANES_PER_WORD;
+    if (digit == -1)
+      trits->words[word] &= ~mask;
+    else if (digit == 1)
+      trits->words[words + word] |= mask;
+    position++;
+  }
+  if (Integer¸compare(remaining, &Integer¸zero) != 0)
+    panic("Balanced ternary value does not fit the width");
+  releaseRC(remaining);
+  return trits;
+}
+
+__attribute__((visibility("default")))
+Integer *decodeBalancedTernaryInteger(Field *trits) {
+  if (!trits || trits->kind != FIELD_TERNARY || !trits->length)
+    panic("Balanced ternary decoding requires a nonempty tritfield");
+  Integer *value = Integer¸fromInt64(0);
+  Integer *three = Integer¸fromInt64(3);
+  Integer *one = Integer¸fromInt64(1);
+  for (size_t i = 0; i < trits->length; i++) {
+    Integer *next = Integer¸multiply(value, three);
+    releaseRC(value);
+    value = next;
+    truthvalue_t lane = Field¸lane(trits, i);
+    if (lane != c_ambiguous) {
+      next = lane == c_true ? Integer¸add(value, one)
+                            : Integer¸subtract(value, one);
+      releaseRC(value);
+      value = next;
+    }
+  }
+  releaseRC(three);
+  releaseRC(one);
   return value;
 }
 

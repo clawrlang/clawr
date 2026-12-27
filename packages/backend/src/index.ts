@@ -206,6 +206,14 @@ export function lower(json: string): string {
             returnType: { universe: 'integer' },
         })
     }
+    registerSignature('encodeBalancedTernaryInteger', {
+        parameters: [{ universe: 'integer' }, { universe: 'integer' }],
+        returnType: { universe: 'tritfield' },
+    })
+    registerSignature('decodeBalancedTernaryInteger', {
+        parameters: [{ universe: 'tritfield' }],
+        returnType: { universe: 'integer' },
+    })
     for (const [prefix, limit] of [
         ['Unsigned', 'unsigned'],
         ['Signed', 'signed'],

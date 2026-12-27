@@ -1,0 +1,16 @@
+@main {
+    const numeric: ref BalancedTernaryInteger = {BalancedTernaryInteger.new()}
+    const wire: ref InterleavedTritPairs = {InterleavedTritPairs.new()}
+    const output = openBitfieldFileOutput("result.bin")
+    output.write(wire.encode(numeric.encode(2, width: 3)))
+    output.write(wire.encode(numeric.encode(-2, width: 3)))
+    output.write(0b0000)
+    output.close()
+
+    const input = openBitfieldFileInput("external.bin")
+    print(numeric.decode(wire.decode(readBitfieldExactly(input, count: 6))) == 2)
+    print(numeric.decode(wire.decode(readBitfieldExactly(input, count: 6))) == -2)
+    print(readBitfieldExactly(input, count: 4) == 0b0000)
+    print(readBitfieldExactly(input, count: 8) == 0xA5)
+    input.close()
+}

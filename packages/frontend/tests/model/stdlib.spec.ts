@@ -27,6 +27,36 @@ function compile(source: string, includeStdlib = false) {
 }
 
 describe('standard library declarations', () => {
+    it('exposes an extensible ternary integer codec and hides runtime helpers', () => {
+        expect(() =>
+            compile(`
+                func roundtrip(_ codec: ref TernaryIntegerCodec, _ value: integer) -> integer {
+                    return codec.decode(codec.encode(value, width: 3))
+                }
+                @main {
+                    const codec: ref BalancedTernaryInteger = {BalancedTernaryInteger.new()}
+                    const value = roundtrip(codec, -2)
+                }
+            `),
+        ).not.toThrow()
+        for (const expression of [
+            'encodeBalancedTernaryInteger(2, 3)',
+            'decodeBalancedTernaryInteger(0t01T)',
+        ]) {
+            expect(() =>
+                compile(`@main { const value = ${expression} }`),
+            ).toThrow(/unknown function|Function declaration not found/)
+        }
+        expect(() =>
+            compile(`
+                @main {
+                    const codec: ref BalancedTernaryInteger = {BalancedTernaryInteger.new()}
+                    codec.decode(0b01)
+                }
+            `),
+        ).toThrow()
+    })
+
     it('exposes an extensible tritfield binary codec and hides runtime helpers', () => {
         expect(() =>
             compile(`

@@ -1,0 +1,3 @@
+@main {
+    openBitfieldFileOutput("partial.bin").write(0b101)
+}

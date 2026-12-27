@@ -1,0 +1,5 @@
+@main {
+    const input = openBitfieldFileInput("source.bin")
+    input.readSome(maxLanes: 1)
+    input.readSome(maxLanes: 0)
+}

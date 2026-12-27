@@ -245,6 +245,37 @@ export function lower(json: string): string {
         parameters: [octetOutput, { universe: 'bitfield' }],
         returnType: { universe: 'void' },
     })
+    const bitfieldFileInput: cir.ValueSet = {
+        universe: 'rc-type',
+        namespace: 'clawr',
+        name: 'BitfieldFileInput',
+    }
+    const bitfieldFileOutput: cir.ValueSet = {
+        universe: 'rc-type',
+        namespace: 'clawr',
+        name: 'BitfieldFileOutput',
+    }
+    for (const [direction, type] of [
+        ['Input', bitfieldFileInput],
+        ['Output', bitfieldFileOutput],
+    ] as const) {
+        registerSignature(`clawr¸openBitfieldFile${direction}`, {
+            parameters: [{ universe: 'string' }],
+            returnType: type,
+        })
+        registerSignature(`clawr¸closeBitfieldFile${direction}`, {
+            parameters: [type],
+            returnType: { universe: 'void' },
+        })
+    }
+    registerSignature('clawr¸readFileBits˛maxLanes', {
+        parameters: [bitfieldFileInput, { universe: 'integer' }],
+        returnType: { universe: 'bitfield' },
+    })
+    registerSignature('clawr¸writeFileBits˛value', {
+        parameters: [bitfieldFileOutput, { universe: 'bitfield' }],
+        returnType: { universe: 'void' },
+    })
     for (const [kind, universe, lanes] of [
         ['Bitfield', 'bitfield', 'Bits'],
         ['Tritfield', 'tritfield', 'Trits'],
@@ -2049,6 +2080,8 @@ function isRuntimeOpaqueType(type: cir.ValueSet): boolean {
             'MemoryBitfieldOutput',
             'MemoryTritfieldInput',
             'MemoryTritfieldOutput',
+            'BitfieldFileInput',
+            'BitfieldFileOutput',
         ].includes(type.name)
     )
 }

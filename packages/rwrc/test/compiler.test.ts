@@ -107,6 +107,108 @@ describe('octet stream I/O', () => {
     })
 })
 
+describe('bitfield file streams', () => {
+    test('preserves lane order across arbitrary writes, reads, and role dispatch', async () => {
+        const directory = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'clawr-bitfield-io-'),
+        )
+        try {
+            const source = Buffer.from([
+                0x00, 0x80, 0xff, 0x01, 0xaa, 0x55, 0x7e,
+            ])
+            fs.writeFileSync(path.join(directory, 'source.bin'), source)
+            const large = Buffer.from(
+                Array.from({ length: 8193 }, (_, i) => (i * 73 + 19) % 256),
+            )
+            fs.writeFileSync(path.join(directory, 'large.bin'), large)
+            fs.writeFileSync(path.join(directory, 'empty.bin'), Buffer.alloc(0))
+            fs.writeFileSync(
+                path.join(directory, 'written.bin'),
+                Buffer.alloc(100, 0xff),
+            )
+            const fixture = path.join(
+                __dirname,
+                'io/bitfield-file-streams.clawr',
+            )
+            expect(
+                await exec(
+                    RWRC_PATH,
+                    ['build', fixture, '-o', directory],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: '', stderr: '' })
+            expect(
+                await exec(
+                    path.join(directory, 'bitfield-file-streams'),
+                    [],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: 'true\n'.repeat(7), stderr: '' })
+            expect(
+                fs.readFileSync(path.join(directory, 'written.bin')),
+            ).toEqual(Buffer.from([0xa0, 0x00, 0xff, 0x01]))
+            expect(fs.readFileSync(path.join(directory, 'copy.bin'))).toEqual(
+                source,
+            )
+            expect(
+                fs.readFileSync(path.join(directory, 'large-copy.bin')),
+            ).toEqual(large)
+            expect(
+                fs.readFileSync(path.join(directory, 'temporary.bin')),
+            ).toEqual(Buffer.from([0xf0]))
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true })
+        }
+    })
+
+    test.each([
+        ['incomplete-close', 'Incomplete final octet in bitfield file output'],
+        [
+            'incomplete-release',
+            'Incomplete final octet in bitfield file output',
+        ],
+        [
+            'incomplete-temporary',
+            'Incomplete final octet in bitfield file output',
+        ],
+        ['closed-input', 'Lane stream is closed'],
+        ['closed-output', 'Lane stream is closed'],
+        ['zero-count', 'Lane read count must be positive'],
+    ])('rejects %s', async (scenario, message) => {
+        const directory = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'clawr-bitfield-io-'),
+        )
+        try {
+            fs.writeFileSync(
+                path.join(directory, 'source.bin'),
+                Buffer.from([0x80]),
+            )
+            const name = `bitfield-file-${scenario}`
+            const fixture = path.join(__dirname, `io/${name}.clawr`)
+            expect(
+                await exec(
+                    RWRC_PATH,
+                    ['build', fixture, '-o', directory],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: '', stderr: '' })
+            expect(
+                await exec(path.join(directory, name), [], directory),
+            ).toMatchObject({
+                code: 1,
+                stdout: '',
+                stderr: `PANIC: ${message}\n`,
+            })
+            if (scenario.startsWith('incomplete'))
+                expect(
+                    fs.readFileSync(path.join(directory, 'partial.bin')),
+                ).toEqual(Buffer.alloc(0))
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true })
+        }
+    })
+})
+
 describe('JSON octet interoperability', () => {
     test.each(['external JSON', 'Clawr serialization'])(
         'round-trips %s through UTF-8 files with 1-, 8- and 9-octet reads',

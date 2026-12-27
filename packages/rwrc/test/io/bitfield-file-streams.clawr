@@ -1,0 +1,46 @@
+func copyFileBits(_ source: ref BitfieldInput, into destination: ref BitfieldOutput, count: integer) {
+    mut chunk = source.readSome(maxLanes: count)
+    while fieldLength(chunk) > 0 {
+        destination.write(chunk)
+        chunk = source.readSome(maxLanes: count)
+    }
+}
+
+@main {
+    const output = openBitfieldFileOutput("written.bin")
+    const outputAlias = output
+    output.write(0b101)
+    outputAlias.write(bitfield(""))
+    outputAlias.write(0b00000)
+    output.write(0x00FF)
+    output.write(0b000)
+    outputAlias.write(0b00001)
+    outputAlias.close()
+
+    const input = openBitfieldFileInput("source.bin")
+    const alias = input
+    print(alias.readSome(maxLanes: 1) == 0b0)
+    print(readBitfieldExactly(input, count: 9) == 0b000000010)
+    print(readBitfieldExactly(alias, count: 46) == fieldSlice(0x0080FF01AA557E, 10, 46))
+    print(input.readSome(maxLanes: 65) == bitfield(""))
+    print(alias.readSome(maxLanes: 1) == bitfield(""))
+    alias.close()
+
+    const source = openBitfieldFileInput("source.bin")
+    const destination = openBitfieldFileOutput("copy.bin")
+    copyFileBits(source, into: destination, count: 9)
+    source.close()
+    destination.close()
+
+    const empty = openBitfieldFileInput("empty.bin")
+    print(empty.readSome(maxLanes: 9) == bitfield(""))
+    empty.close()
+    print(readBitfieldExactly(openBitfieldFileInput("source.bin"), count: 8) == 0x00)
+    openBitfieldFileOutput("temporary.bin").write(0xF0)
+
+    const largeSource = openBitfieldFileInput("large.bin")
+    const largeDestination = openBitfieldFileOutput("large-copy.bin")
+    copyFileBits(largeSource, into: largeDestination, count: 32769)
+    largeSource.close()
+    largeDestination.close()
+}

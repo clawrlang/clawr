@@ -359,6 +359,51 @@ describe('standard library declarations', () => {
         ).toThrow()
     })
 
+    it('exposes bitfield file endpoints through binary roles without runtime type declarations', () => {
+        const result = compile(
+            `@main {
+                const input = openBitfieldFileInput("in")
+                const output = openBitfieldFileOutput("out")
+                const bits = readBitfieldExactly(input, count: 9)
+                output.write(bits)
+                input.close()
+                output.close()
+            }`,
+            true,
+        )
+        for (const direction of ['Input', 'Output']) {
+            const name = `BitfieldFile${direction}`
+            expect(
+                result.declarations?.some(
+                    (decl) =>
+                        decl.kind === 'RC_TYPE_DECL' && decl.name === name,
+                ),
+            ).toBe(false)
+            expect(result.declarations).toContainEqual(
+                expect.objectContaining({
+                    kind: 'EXTENSION_DECL',
+                    target: { namespace: 'clawr', name },
+                    conformances: [
+                        expect.objectContaining({
+                            interface: {
+                                namespace: 'clawr',
+                                name: `Bitfield${direction}`,
+                            },
+                        }),
+                    ],
+                }),
+            )
+        }
+        expect(() =>
+            compile('@main { openBitfieldFileOutput("x").write(0tT01) }'),
+        ).toThrow()
+        expect(() =>
+            compile(
+                '@main { const input = openBitfieldFileInput("x") const duplicate = copy(of: input) }',
+            ),
+        ).toThrow('Opaque services cannot be copied')
+    })
+
     it.each([
         ['Bitfield', 'bitfield', '0b101', '0tT01'],
         ['Tritfield', 'tritfield', '0tT01', '0b101'],

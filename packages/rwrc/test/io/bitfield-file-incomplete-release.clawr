@@ -1,0 +1,4 @@
+@main {
+    const output = openBitfieldFileOutput("partial.bin")
+    output.write(0b101)
+}

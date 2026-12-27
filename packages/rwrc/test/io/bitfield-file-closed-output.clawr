@@ -1,0 +1,6 @@
+@main {
+    const output = openBitfieldFileOutput("partial.bin")
+    const alias = output
+    output.close()
+    alias.write(bitfield(""))
+}

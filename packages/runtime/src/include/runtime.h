@@ -5,6 +5,7 @@
 
 #include "TruthValueBox.h"
 #include "array.h"
+#include "bitfield_file_stream.h"
 #include "clawr_string.h"
 #include "fields.h"
 #include "integer.h"

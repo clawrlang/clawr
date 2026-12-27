@@ -202,7 +202,7 @@ describe('FunctionDeclaration', () => {
                 @open func f() {}
                 object O { @open func method() {} }
                 data Value {}
-                extension Value { @open func method() {} }
+                extension Value { @helper func method() {} }
             `),
         )
 

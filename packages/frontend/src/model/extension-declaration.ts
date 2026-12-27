@@ -2,7 +2,7 @@ import { Context, Declaration } from '@/model'
 import { FunctionDeclaration } from '@/model/function-declaration'
 import { TypeName } from '@/model/type-name'
 import { Result } from '@/tools/result'
-import { SemanticResult } from '@/tools/source-result'
+import { SemanticErrorResult, SemanticResult } from '@/tools/source-result'
 import { SourceCodeSpan } from '@/tools/diagnostics'
 import { SourceError } from '@/tools'
 
@@ -155,6 +155,14 @@ export class ExtensionDeclaration implements Declaration {
     }
 
     emitDeclaration(_context: Context): SemanticResult {
+        const open = [...this.methods, ...this.mutating].find((method) =>
+            method.annotations.includes('@open'),
+        )
+        if (open)
+            return SemanticErrorResult.failure(
+                '@open is not supported on extension methods',
+                open.span ?? this.span,
+            )
         return Result.ok
     }
 }

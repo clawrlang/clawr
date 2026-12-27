@@ -1,6 +1,7 @@
 object Super {
-    func value() => self->property
+    @open func value() => self->property
     func describe() => 7
+    func labeled(first value: integer) -> integer => value
 init:
     func new() => {property: 1}
 state:
@@ -9,14 +10,20 @@ state:
 
 object Sub: Super {
     func value() => self->property
+    func labeled(second value: integer) -> integer => value
 init:
     func new() => {Super.new(), property: 2}
 state:
     property: integer(0..<100)
 }
 
+func viaSuper(_ value: ref Super) -> integer => value.value()
+
 @main {
     const x: Sub = {Sub.new()}
     print(x.value())
     print(x.describe())
+    print(viaSuper(x))
+    print(x.labeled(first: 3))
+    print(x.labeled(second: 4))
 }

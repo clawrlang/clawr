@@ -430,24 +430,35 @@ export class ObjectDeclaration implements Declaration {
                 labels: override.labels,
                 arity: override.parameters.length,
             })
+            const inheritedMethod = this.superDeclaration(
+                context,
+            )?.lookupMethod(name, context)
             if (
                 this.method(name)?.annotations.includes('@helper') &&
-                !this.superDeclaration(context)
-                    ?.lookupMethod(name, context)
-                    ?.declaration.annotations.includes('@helper')
+                !inheritedMethod?.declaration.annotations.includes('@helper')
             ) {
                 return SemanticErrorResult.failure(
                     `@helper method ${this.name.name}.${override.baseName} cannot override a non-helper method`,
                     this.span,
                 )
-            } else if (!sameSignature(override, entry.slot)) {
+            }
+            if (!sameSignature(override, entry.slot)) {
                 return SemanticErrorResult.failure(
                     `Method ${this.name.name}.${override.baseName} must have the same signature as the method it overrides`,
                     this.span,
                 )
-            } else {
-                slots.push({ ...entry, implementation: self })
             }
+            if (!inheritedMethod)
+                return SemanticErrorResult.failure(
+                    `Inherited method ${name.toString()} could not be resolved`,
+                    this.span,
+                )
+            if (!inheritedMethod.declaration.annotations.includes('@open'))
+                return SemanticErrorResult.failure(
+                    `Cannot override non-open method ${inheritedMethod.owner.name.name}.${name.toString()}`,
+                    this.method(name)?.span ?? this.span,
+                )
+            slots.push({ ...entry, implementation: self })
         }
         for (const method of methods) {
             const name = FunctionName.create({

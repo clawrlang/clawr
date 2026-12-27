@@ -1,8 +1,11 @@
+import { TokenStream } from '@/lexer'
 import { FunctionCall } from '@/model/function-call'
 import { FunctionDeclaration } from '@/model/function-declaration'
 import { ISOLATED } from '@/model/isolation-level'
 import { ObjectDeclaration } from '@/model/object-declaration'
 import { IntegerSet, RCTypeSet } from '@/model/value-set'
+import { ModuleParser } from '@/parser/module-parser'
+import { SourceErrorCollection } from '@/tools'
 import * as util from '@@/util'
 import { describe, expect, it } from 'bun:test'
 
@@ -10,9 +13,10 @@ function method(
     name: string,
     value: number,
     resultType: IntegerSet<any, any> = IntegerSet.unconstrained(),
+    annotations: string[] = [],
 ) {
     return FunctionDeclaration.create({
-        annotations: [],
+        annotations,
         baseName: name,
         parameters: [],
         implementation: {
@@ -41,11 +45,131 @@ function emitted(context: ReturnType<typeof util.newSemanticContext>) {
     return context.scope.rootScope.emitted as any[]
 }
 
+function compile(code: string) {
+    return ModuleParser.create({})
+        .parse(TokenStream.read(code))
+        .toCIR(util.newSemanticContext())
+}
+
 describe('Inheritance', () => {
+    it('rejects overriding a method that is not open', () => {
+        expect(() =>
+            compile(`
+                object Super { func f() {} }
+                object Sub: Super { func f() {} }
+            `),
+        ).toThrow('Cannot override non-open method Super.f()')
+    })
+
+    it('applies the same rule to services and mutating methods', () => {
+        for (const [base, subtype] of [
+            [
+                'service Super { func f() {} }',
+                'service Sub: Super { func f() {} }',
+            ],
+            [
+                'object Super { mutating: func f() {} }',
+                'object Sub: Super { mutating: func f() {} }',
+            ],
+        ]) {
+            expect(() => compile(`${base} ${subtype}`)).toThrow(
+                'Cannot override non-open method Super.f()',
+            )
+            expect(() =>
+                compile(
+                    `${base.replace('func f()', '@open func f()')} ${subtype}`,
+                ),
+            ).not.toThrow()
+        }
+    })
+
+    it('allows a new method with different labels', () => {
+        expect(() =>
+            compile(`
+                object Super { func f(a: integer) {} }
+                object Sub: Super { func f(b: integer) {} }
+            `),
+        ).not.toThrow()
+    })
+
+    it('requires an inherited method with matching labels to be open', () => {
+        expect(() =>
+            compile(`
+                object Super { func f(value: integer) {} }
+                object Sub: Super { func f(value: integer) {} }
+            `),
+        ).toThrow('Cannot override non-open method Super.f(value:)')
+        expect(() =>
+            compile(`
+                object Super { @open func f(value: integer) {} }
+                object Sub: Super { func f(value: integer) {} }
+            `),
+        ).not.toThrow()
+    })
+
+    it('allows an open method to be overridden through an intermediate type', () => {
+        expect(() =>
+            compile(`
+                object Super { @open func f() {} }
+                object Middle: Super {}
+                object Sub: Middle { func f() {} }
+            `),
+        ).not.toThrow()
+    })
+
+    it('closes an override unless the overriding method is also open', () => {
+        const base = `
+            object Super { @open func f() {} }
+            object Middle: Super { func f() {} }
+            object Sub: Middle { func f() {} }
+        `
+        expect(() => compile(base)).toThrow(
+            'Cannot override non-open method Middle.f()',
+        )
+        expect(() =>
+            compile(
+                base.replace(
+                    'Middle: Super { func',
+                    'Middle: Super { @open func',
+                ),
+            ),
+        ).not.toThrow()
+    })
+
+    it.each([
+        'data Value {} extension Value { @open func f() {} }',
+        'object Value {} extension Value { @open func f() {} }',
+        'data Value {} extension Value { mutating: @open func f() {} }',
+        'object Value {} extension Value { mutating: @open func f() {} }',
+    ])('rejects open extension methods: %s', (code) => {
+        const module = ModuleParser.create({}).parse(TokenStream.read(code))
+        try {
+            module.toCIR(util.newSemanticContext())
+            throw new Error('Expected semantic analysis to fail')
+        } catch (error) {
+            if (!(error instanceof SourceErrorCollection)) throw error
+            expect(error.message).toContain(
+                '@open is not supported on extension methods',
+            )
+        }
+    })
+
+    it('does not allow extension methods to override open methods', () => {
+        expect(() =>
+            compile(`
+                object Super { @open func f() {} }
+                object Sub: Super {}
+                extension Sub { func f() {} }
+            `),
+        ).toThrow('Duplicate extension method')
+    })
+
     it('emits base and dispatch tables for sub- and supertypes', () => {
         const context = util.newSemanticContext()
         const declarations = [
-            object('Super', { readonly: [method('f', 1)] }),
+            object('Super', {
+                readonly: [method('f', 1, undefined, ['@open'])],
+            }),
             object('Sub', {
                 superType: 'Super',
                 readonly: [method('f', 2), method('g', 3)],
@@ -119,7 +243,9 @@ describe('Inheritance', () => {
     it('rejects an override with another signature', () => {
         const context = util.newSemanticContext()
         const declarations = [
-            object('Super', { readonly: [method('f', 1)] }),
+            object('Super', {
+                readonly: [method('f', 1, undefined, ['@open'])],
+            }),
             object('Sub', {
                 superType: 'Super',
                 readonly: [method('f', 2, IntegerSet.singleton(2n))],
@@ -127,7 +253,10 @@ describe('Inheritance', () => {
         ]
         declarations.forEach((d) => d.registerDeclaration(context))
         expect(declarations[0].emitDeclaration(context).isSuccess).toBeTrue()
-        expect(declarations[1].emitDeclaration(context).isError).toBeTrue()
+        const result = declarations[1].emitDeclaration(context)
+        expect(result.isError).toBeTrue()
+        if (result.isError)
+            expect(result.error.message).toContain('same signature')
     })
 
     it('rejects an unknown supertype', () => {

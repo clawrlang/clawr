@@ -143,7 +143,7 @@ describe('trait and role', () => {
 
     it('inherits the conformances of the supertype', () => {
         const cir = compile(`${shape}
-            object Base: Shape { func area() => 1 }
+            object Base: Shape { @open func area() => 1 }
             object Sub: Base { func area() => 1 }
             object Other: Base {}
         `)

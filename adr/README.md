@@ -74,3 +74,5 @@ The following ADRs have been documented so far:
 - ✅ [ADR-040](./adr-040.md): Extensions
 - 📝 [ADR-041](./adr-041.md): Binary and Ternary Fields
 - 📝 [ADR-042](./adr-042.md): Semantic Modifiers as Annotations
+- ✅ [ADR-043](./adr-043.md): `helper` Annotation
+- ✅ [ADR-044](./adr-044.md): `open` Annotation

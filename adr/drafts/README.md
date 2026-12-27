@@ -13,7 +13,6 @@ They are essentally an ice-box for architectural decisions and future TODOs.
 - 🗳️ [Advanced Control-Flow](./advanced-cf.md)
 - 🗳️ [Nested Functions and Lambdas](./lambdas.md)
 - 🗳️ [Resolving Library Dependencies](./packages-implementation.md)
-- 🗳️ [`helper` Keyword](./helper.md)
 - 🗳️ [Auto Equality](./auto-equality.md)
 - 🗳️ [Disposing `service`](./deinit.md)
 - 🗳️ [External Access Only Through `service`](./services.md)

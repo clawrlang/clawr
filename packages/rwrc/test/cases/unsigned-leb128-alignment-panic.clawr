@@ -1,0 +1,4 @@
+@main {
+    const codec: ref UnsignedLEB128 = {UnsignedLEB128.new()}
+    codec.decode(0b101)
+}

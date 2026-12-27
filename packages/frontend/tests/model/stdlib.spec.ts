@@ -27,6 +27,39 @@ function compile(source: string, includeStdlib = false) {
 }
 
 describe('standard library declarations', () => {
+    it('exposes variable binary integer codecs while hiding LEB128 helpers', () => {
+        expect(() =>
+            compile(`
+                func roundtrip(_ codec: ref VariableBinaryIntegerCodec, _ value: integer) -> integer {
+                    return codec.decode(codec.encode(value))
+                }
+                @main {
+                    const codec: ref UnsignedLEB128 = {UnsignedLEB128.new()}
+                    const value = roundtrip(codec, 300)
+                    const input = newMemoryBitfieldInput(0xAC02)
+                    const result = readUnsignedLEB128(input, maxOctets: 2)
+                }
+            `),
+        ).not.toThrow()
+        for (const expression of [
+            'encodeUnsignedLEB128(5)',
+            'decodeUnsignedLEB128(0x05)',
+            'unsignedLEB128LimitExceeded()',
+        ]) {
+            expect(() =>
+                compile(`@main { const value = ${expression} }`),
+            ).toThrow(/unknown function|Function declaration not found/)
+        }
+        expect(() =>
+            compile(`
+                @main {
+                    const codec: ref UnsignedLEB128 = {UnsignedLEB128.new()}
+                    codec.decode(0tT01)
+                }
+            `),
+        ).toThrow()
+    })
+
     it('exposes an extensible binary integer codec and hides its helpers', () => {
         expect(() =>
             compile(`

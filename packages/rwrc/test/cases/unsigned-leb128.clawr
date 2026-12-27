@@ -1,0 +1,38 @@
+service ShortBitReads: BitfieldInput {
+    func readSome(maxLanes: integer) -> bitfield {
+        mut count = maxLanes
+        if count > 2 { count = 2 }
+        return self->source.readSome(maxLanes: count)
+    }
+    func close() { self->source.close() }
+state:
+    source: ref BitfieldInput
+init:
+    func new(_ source: ref BitfieldInput) => {source: source}
+}
+
+func encodeVariable(_ codec: ref VariableBinaryIntegerCodec, _ value: integer) -> bitfield {
+    return codec.encode(value)
+}
+
+@main {
+    const codec: ref UnsignedLEB128 = {UnsignedLEB128.new()}
+    print(encodeVariable(codec, 0) == 0x00)
+    print(codec.encode(127) == 0x7F)
+    print(codec.encode(128) == 0x8001)
+    print(codec.encode(300) == 0xAC02)
+    print(codec.decode(0xAC02) == 300)
+    print(codec.encode(18446744073709551616) == 0x80808080808080808002)
+    print(codec.decode(0xFFFFFFFFFFFFFFFFFF01) == 18446744073709551615)
+    const input = newMemoryBitfieldInput(fieldConcat(0b101, 0xAC02007F))
+    print(readBitfieldExactly(input, count: 3) == 0b101)
+    print(readUnsignedLEB128(input, maxOctets: 2) == 300)
+    print(readUnsignedLEB128(input, maxOctets: 1) == 0)
+    print(readUnsignedLEB128(input, maxOctets: 1) == 127)
+    print(fieldLength(input.readSome(maxLanes: 1)) == 0)
+    input.close()
+    const shortInput: ref ShortBitReads = {ShortBitReads.new(newMemoryBitfieldInput(0xAC0201))}
+    print(readUnsignedLEB128(shortInput, maxOctets: 2) == 300)
+    print(readUnsignedLEB128(shortInput, maxOctets: 1) == 1)
+    shortInput.close()
+}

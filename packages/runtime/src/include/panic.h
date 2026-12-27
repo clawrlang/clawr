@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static inline void panic(const char *const message) {
+_Noreturn static inline void panic(const char *const message) {
   fprintf(stderr, "PANIC: %s\n", message);
   exit(EXIT_FAILURE);
 }

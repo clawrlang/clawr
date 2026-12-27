@@ -196,6 +196,18 @@ export function lower(json: string): string {
         parameters: [{ universe: 'bitfield' }],
         returnType: { universe: 'integer' },
     })
+    registerSignature('encodeUnsignedLEB128', {
+        parameters: [{ universe: 'integer' }],
+        returnType: { universe: 'bitfield' },
+    })
+    registerSignature('decodeUnsignedLEB128', {
+        parameters: [{ universe: 'bitfield' }],
+        returnType: { universe: 'integer' },
+    })
+    registerSignature('unsignedLEB128LimitExceeded', {
+        parameters: [],
+        returnType: { universe: 'integer' },
+    })
     const jsonBuffer: cir.ValueSet = {
         universe: 'rc-type',
         namespace: 'clawr',

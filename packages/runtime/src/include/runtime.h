@@ -9,6 +9,7 @@
 #include "clawr_string.h"
 #include "fields.h"
 #include "integer.h"
+#include "integer_codec.h"
 #include "interfaces.h"
 #include "json.h"
 #include "hash.h"

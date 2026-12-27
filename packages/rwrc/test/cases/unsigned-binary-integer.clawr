@@ -1,0 +1,38 @@
+service FixedInteger: BinaryIntegerCodec {
+    func encode(_ value: integer, width: integer) -> bitfield { return 0b1 }
+    func decode(_ bits: bitfield) -> integer { return 42 }
+init:
+    func new() => {}
+}
+
+func encodeNumber(_ codec: ref BinaryIntegerCodec, _ value: integer, width: integer) -> bitfield {
+    return codec.encode(value, width: width)
+}
+
+func decodeNumber(_ codec: ref BinaryIntegerCodec, _ bits: bitfield) -> integer {
+    return codec.decode(bits)
+}
+
+@main {
+    const codec: ref UnsignedBinaryInteger = {UnsignedBinaryInteger.new()}
+    print(encodeNumber(codec, 5, width: 5) == 0b00101)
+    print(decodeNumber(codec, 0b00101) == 5)
+    print(codec.encode(0, width: 9) == 0b000000000)
+    print(codec.decode(0b0) == 0)
+    print(codec.encode(18446744073709551616, width: 65) == 0b10000000000000000000000000000000000000000000000000000000000000000)
+    print(codec.decode(0xFFFFFFFFFFFFFFFF) == 18446744073709551615)
+    const output = newMemoryBitfieldOutput()
+    output.write(codec.encode(5, width: 3))
+    output.write(codec.encode(202, width: 8))
+    output.write(codec.encode(17, width: 5))
+    const block = output.result()
+    print(block == 0xB951)
+    output.close()
+    const input = newMemoryBitfieldInput(block)
+    print(codec.decode(readBitfieldExactly(input, count: 3)) == 5)
+    print(codec.decode(readBitfieldExactly(input, count: 8)) == 202)
+    print(codec.decode(readBitfieldExactly(input, count: 5)) == 17)
+    input.close()
+    const fixed: ref FixedInteger = {FixedInteger.new()}
+    print(encodeNumber(fixed, 0, width: 1) == 0b1 && decodeNumber(fixed, 0b0) == 42)
+}

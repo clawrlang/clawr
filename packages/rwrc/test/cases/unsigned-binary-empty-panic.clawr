@@ -1,0 +1,4 @@
+@main {
+    const codec: ref UnsignedBinaryInteger = {UnsignedBinaryInteger.new()}
+    codec.decode(bitfield(""))
+}

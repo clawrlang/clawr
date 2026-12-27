@@ -122,13 +122,10 @@ void _add_in_place(Integer *const self, Integer *const subtrahend,
 
   for (int i = subtrahend->digits->count; carry != 0 && i < self->digits->count;
        i++) {
-    digit_t sum = ARRAY_ELEMENT_AT(i, self->digits, digit_t) + carry;
-    if (sum == INVALID_DIGIT) {
-      sum += carry;
-    } else {
-      carry = 0;
-    }
-    ARRAY_ELEMENT_AT(i, self->digits, digit_t) = sum;
+    AdditionResult addition_result =
+        add(ARRAY_ELEMENT_AT(i, self->digits, digit_t), 0, carry);
+    carry = addition_result.carry;
+    ARRAY_ELEMENT_AT(i, self->digits, digit_t) = addition_result.digit;
   }
 
   if (carry != 0) {
@@ -139,36 +136,21 @@ void _add_in_place(Integer *const self, Integer *const subtrahend,
 
 AdditionResult add(const digit_t a, const digit_t b,
                    const ternary_digit_t carry) {
-  const digit_t sum = a + b + carry;
-
-  // Over-/underflow occurs when adding two digits of the same sign. If
-  // the sum has the same sign, all is well. If there is overflow,
-  // the sign is flipped.
-  // If the carry is non-zero, it may tip the sum over the edge. This
-  // results in the invalid digit (DIGIT_MIN - 1).
-  // Because of the invalid digit, operations that land on it or pass
-  // through must move one additional step.
-
-  if (a > 0 && b > 0 && sum < 0) { // overflow
+  const __int128 sum = (__int128)a + b + carry;
+  if (sum > DIGIT_MAX) {
     return (AdditionResult){
         .carry = 1,
-        .digit = sum + 1, // Compensate for passing over INVALID_DIGIT
+        .digit = (digit_t)(sum - (__int128)BASE),
     };
-  } else if (a < 0 && b < 0 && sum > 0) { // underflow
+  } else if (sum < DIGIT_MIN) {
     return (AdditionResult){
         .carry = -1,
-        .digit = sum - 1, // Compensate for passing over INVALID_DIGIT
-    };
-  } else if (sum == INVALID_DIGIT) { // overflow/underflow by exactly one
-    return (AdditionResult){
-        .carry = carry,
-        .digit =
-            sum + carry, // Move one extra step in the direction of the carry
+        .digit = (digit_t)(sum + (__int128)BASE),
     };
   } else {
     return (AdditionResult){
         .carry = 0,
-        .digit = sum,
+        .digit = (digit_t)sum,
     };
   }
 }
@@ -448,7 +430,7 @@ __attribute__((visibility("default"))) digit_t Integer·divide(Integer *self,
   remainder =
       remainder * BASE + (__int128_t)ARRAY_ELEMENT_AT(0, self->digits, digit_t);
   ARRAY_ELEMENT_AT(0, self->digits, digit_t) = remainder / divisor;
-  remainder -= divisor * ARRAY_ELEMENT_AT(0, self->digits, digit_t);
+  remainder -= (__int128)divisor * ARRAY_ELEMENT_AT(0, self->digits, digit_t);
 
   if (ARRAY_ELEMENT_AT(self->digits->count - 1, self->digits, digit_t) == 0) {
     Array *truncatedDigits =

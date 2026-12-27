@@ -188,6 +188,14 @@ export function lower(json: string): string {
             returnType: { universe: 'string' },
         })
     }
+    registerSignature('encodeUnsignedBinaryInteger', {
+        parameters: [{ universe: 'integer' }, { universe: 'integer' }],
+        returnType: { universe: 'bitfield' },
+    })
+    registerSignature('decodeUnsignedBinaryInteger', {
+        parameters: [{ universe: 'bitfield' }],
+        returnType: { universe: 'integer' },
+    })
     const jsonBuffer: cir.ValueSet = {
         universe: 'rc-type',
         namespace: 'clawr',

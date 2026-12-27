@@ -27,6 +27,38 @@ function compile(source: string, includeStdlib = false) {
 }
 
 describe('standard library declarations', () => {
+    it('exposes an extensible binary integer codec and hides its helpers', () => {
+        expect(() =>
+            compile(`
+                func roundtrip(_ codec: ref BinaryIntegerCodec, _ value: integer) -> integer {
+                    return codec.decode(codec.encode(value, width: 5))
+                }
+                @main {
+                    const codec: ref UnsignedBinaryInteger = {UnsignedBinaryInteger.new()}
+                    const value = roundtrip(codec, 5)
+                }
+            `),
+        ).not.toThrow()
+        expect(() =>
+            compile(
+                '@main { const value = encodeUnsignedBinaryInteger(5, 5) }',
+            ),
+        ).toThrow(/unknown function|Function declaration not found/)
+        expect(() =>
+            compile(
+                '@main { const value = decodeUnsignedBinaryInteger(0b101) }',
+            ),
+        ).toThrow(/unknown function|Function declaration not found/)
+        expect(() =>
+            compile(`
+                @main {
+                    const codec: ref UnsignedBinaryInteger = {UnsignedBinaryInteger.new()}
+                    codec.decode(0tT01)
+                }
+            `),
+        ).toThrow()
+    })
+
     it('exposes binary text codecs while hiding their runtime helpers', () => {
         expect(() =>
             compile(`

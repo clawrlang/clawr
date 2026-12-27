@@ -1,0 +1,4 @@
+@main {
+    const codec: ref UnsignedBinaryInteger = {UnsignedBinaryInteger.new()}
+    codec.encode(-1, width: 5)
+}

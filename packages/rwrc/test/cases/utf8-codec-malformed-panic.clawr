@@ -1,0 +1,4 @@
+@main {
+    const utf8: ref UTF8 = {UTF8.new()}
+    utf8.decode(0xC080)
+}

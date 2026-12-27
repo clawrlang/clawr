@@ -209,6 +209,46 @@ describe('bitfield file streams', () => {
     })
 })
 
+describe('UTF-8 codec file interoperability', () => {
+    test('encodes JSON and decodes independent text across bitstream chunks', async () => {
+        const directory = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'clawr-utf8-io-'),
+        )
+        try {
+            const external = Buffer.from('A\u0000å€😀e\u0301', 'utf8')
+            fs.writeFileSync(path.join(directory, 'external.txt'), external)
+            const fixture = path.join(__dirname, 'io/utf8-json.clawr')
+            expect(
+                await exec(
+                    RWRC_PATH,
+                    ['build', fixture, '-o', directory],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: '', stderr: '' })
+            const result = await exec(
+                path.join(directory, 'utf8-json'),
+                [],
+                directory,
+            )
+            expect(result).toMatchObject({ code: 0, stderr: '' })
+            const [json, ...checks] = result.stdout.trimEnd().split('\n')
+            expect(checks).toEqual(['true', 'true'])
+            expect(JSON.parse(json)).toEqual({
+                text: 'å € 😀 e\u0301 \u0000 "quoted"',
+                number: -42,
+            })
+            expect(
+                fs.readFileSync(path.join(directory, 'result.json')),
+            ).toEqual(Buffer.from(json, 'utf8'))
+            expect(
+                fs.readFileSync(path.join(directory, 'external.txt')),
+            ).toEqual(external)
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true })
+        }
+    })
+})
+
 describe('JSON octet interoperability', () => {
     test.each(['external JSON', 'Clawr serialization'])(
         'round-trips %s through UTF-8 files with 1-, 8- and 9-octet reads',

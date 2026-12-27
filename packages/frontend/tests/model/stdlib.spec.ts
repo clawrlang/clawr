@@ -27,6 +27,35 @@ function compile(source: string, includeStdlib = false) {
 }
 
 describe('standard library declarations', () => {
+    it('exposes an extensible binary text codec while hiding UTF-8 runtime helpers', () => {
+        expect(() =>
+            compile(`
+                func encode(_ codec: ref BinaryTextCodec, _ text: string) -> bitfield {
+                    return codec.encode(text)
+                }
+                @main {
+                    const codec: ref UTF8 = {UTF8.new()}
+                    const bits = encode(codec, "hello")
+                    const text: string = codec.decode(bits)
+                }
+            `),
+        ).not.toThrow()
+        expect(() =>
+            compile('@main { const value = encodeUTF8Text("x") }'),
+        ).toThrow(/unknown function|Function declaration not found/)
+        expect(() =>
+            compile('@main { const value = decodeUTF8Text(0x41) }'),
+        ).toThrow(/unknown function|Function declaration not found/)
+        expect(() =>
+            compile(`
+                @main {
+                    const codec: ref UTF8 = {UTF8.new()}
+                    codec.decode(0tT01)
+                }
+            `),
+        ).toThrow()
+    })
+
     it('hides stdlib helper functions at the program scope boundary', () => {
         const stdlib = createStandardLibraryScope()
         const name = FunctionName.create({

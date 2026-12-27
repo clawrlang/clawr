@@ -1,0 +1,38 @@
+data Message {
+    text: string
+    number: integer
+}
+
+func readAllBits(_ input: ref BitfieldInput) -> bitfield {
+    mut result: bitfield = bitfield("")
+    mut chunk = input.readSome(maxLanes: 9)
+    while fieldLength(chunk) > 0 {
+        result = fieldConcat(result, chunk)
+        chunk = input.readSome(maxLanes: 9)
+    }
+    return result
+}
+
+@main {
+    const codec: ref UTF8 = {UTF8.new()}
+    const message: Message = {
+        text: "å € 😀 e\u0301 \u0000 \"quoted\""
+        number: -42
+    }
+    const json = serializeJSON(message)
+    const encoded = codec.encode(json)
+    const output = openBitfieldFileOutput("result.json")
+    output.write(fieldSlice(encoded, 0, 3))
+    output.write(fieldSlice(encoded, 3, fieldLength(encoded) - 3))
+    output.close()
+    const input = openBitfieldFileInput("result.json")
+    const read = readAllBits(input)
+    input.close()
+    print(json)
+    print(codec.encode(codec.decode(read)) == encoded)
+
+    const external = openBitfieldFileInput("external.txt")
+    const externalBits = readAllBits(external)
+    external.close()
+    print(codec.encode(codec.decode(externalBits)) == codec.encode("A\u0000å€😀e\u0301"))
+}

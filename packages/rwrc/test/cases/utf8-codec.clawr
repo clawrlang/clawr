@@ -1,0 +1,29 @@
+service FixedCodec: BinaryTextCodec {
+    func encode(_ text: string) -> bitfield { return 0x21 }
+    func decode(_ bits: bitfield) -> string { return "!" }
+init:
+    func new() => {}
+}
+
+func encodeText(_ codec: ref BinaryTextCodec, _ value: string) -> bitfield {
+    return codec.encode(value)
+}
+
+func decodeText(_ codec: ref BinaryTextCodec, _ value: bitfield) -> string {
+    return codec.decode(value)
+}
+
+@main {
+    const utf8: ref UTF8 = {UTF8.new()}
+    const text = "A\u0000å€😀e\u0301"
+    const bytes = 0x4100C3A5E282ACF09F988065CC81
+    print(encodeText(utf8, text) == bytes)
+    print(utf8.encode(decodeText(utf8, bytes)) == bytes)
+    print(utf8.encode("") == bitfield(""))
+    print(utf8.encode(utf8.decode(bitfield(""))) == bitfield(""))
+    print(utf8.encode(utf8.decode(0xEFBBBF)) == utf8.encode("\uFEFF"))
+    print(utf8.encode("é") != utf8.encode("e\u0301"))
+    print(utf8.encode(decodeText(utf8, encodeText(utf8, "🦀 text"))) == utf8.encode("🦀 text"))
+    const fixed: ref FixedCodec = {FixedCodec.new()}
+    print(encodeText(fixed, "ignored") == 0x21 && utf8.encode(decodeText(fixed, 0xFF)) == 0x21)
+}

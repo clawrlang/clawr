@@ -1,0 +1,17 @@
+@main {
+    const codec: ref InterleavedTritPairs = {InterleavedTritPairs.new()}
+    const bits = codec.encode(0tT01)
+    const output = openBitfieldFileOutput("result.bin")
+    output.write(fieldSlice(bits, 0, 3))
+    output.write(fieldSlice(bits, 3, 3))
+    output.write(0b00)
+    output.close()
+
+    const input = openBitfieldFileInput("external.bin")
+    const first = readBitfieldExactly(input, count: 3)
+    const second = readBitfieldExactly(input, count: 3)
+    print(codec.decode(fieldConcat(first, second)) == 0tT01)
+    print(readBitfieldExactly(input, count: 2) == 0b00)
+    print(readBitfieldExactly(input, count: 8) == 0x55)
+    input.close()
+}

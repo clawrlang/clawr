@@ -186,6 +186,47 @@ truthvalue_t Field¸lane(const Field *field, size_t index) {
 }
 
 __attribute__((visibility("default")))
+Field *encodeInterleavedTritPairs(Field *value) {
+  if (!value || value->kind != FIELD_TERNARY)
+    panic("Interleaved trit encoding requires a tritfield");
+  if (value->length > SIZE_MAX / 2)
+    panic("Interleaved trit encoding is too large");
+  Field *bits = newField(FIELD_BINARY, value->length * 2);
+  for (size_t i = 0; i < value->length; i++) {
+    truthvalue_t lane = Field¸lane(value, i);
+    size_t position = (value->length - 1 - i) * 2;
+    BinaryWord pair = lane == c_true ? 3 : lane == c_ambiguous ? 1 : 0;
+    bits->words[position / LANES_PER_WORD] |= pair << (position % LANES_PER_WORD);
+  }
+  return bits;
+}
+
+__attribute__((visibility("default")))
+Field *decodeInterleavedTritPairs(Field *bits) {
+  if (!bits || bits->kind != FIELD_BINARY)
+    panic("Interleaved trit decoding requires a bitfield");
+  if (bits->length % 2)
+    panic("Interleaved trit decoding requires complete bit pairs");
+  size_t count = bits->length / 2;
+  Field *value = newField(FIELD_TERNARY, count);
+  size_t words = wordCount(count);
+  for (size_t i = 0; i < count; i++) {
+    bool x1 = Field¸lane(bits, 2 * i) == c_true;
+    bool x0 = Field¸lane(bits, 2 * i + 1) == c_true;
+    if (x1 && !x0)
+      panic("Invalid interleaved trit pair");
+    size_t position = count - 1 - i;
+    BinaryWord mask = (BinaryWord)1 << (position % LANES_PER_WORD);
+    size_t word = position / LANES_PER_WORD;
+    if (x0)
+      value->words[word] |= mask;
+    if (x1)
+      value->words[words + word] |= mask;
+  }
+  return value;
+}
+
+__attribute__((visibility("default")))
 Field *Field¸slice(const Field *field, size_t start, size_t length) {
   if (!field || start > field->length || length > field->length - start)
     panic("Field slice is out of bounds");

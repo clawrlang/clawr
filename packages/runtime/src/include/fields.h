@@ -59,6 +59,12 @@ Field *Field¸fromOctets(const uint8_t *data, size_t length);
 /// failure. Never exposes storage words or adds padding.
 uint8_t *Field¸toOctets(const Field *field);
 
+/// Interleaved (x1, x0) pairs: false 00, ambiguous 01, true 11; 10 is invalid.
+/// Borrow inputs and return owned fields. Empty fields are valid. Decoding
+/// requires a binary field with an even number of lanes; neither adds padding.
+Field *encodeInterleavedTritPairs(Field *value);
+Field *decodeInterleavedTritPairs(Field *bits);
+
 /// @brief Returns c_true iff kind, length, and ordered lanes match; else
 /// c_false. Different kinds or lengths are unequal. Panics on NULL.
 truthvalue_t Field¸equal(const Field *left, const Field *right);

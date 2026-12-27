@@ -178,6 +178,14 @@ export function lower(json: string): string {
         }
     }
     registerSignatures(cir.declarations ?? [])
+    registerSignature('encodeInterleavedTritPairs', {
+        parameters: [{ universe: 'tritfield' }],
+        returnType: { universe: 'bitfield' },
+    })
+    registerSignature('decodeInterleavedTritPairs', {
+        parameters: [{ universe: 'bitfield' }],
+        returnType: { universe: 'tritfield' },
+    })
     for (const codec of ['UTF8', 'ASCII', 'Latin1']) {
         registerSignature(`encode${codec}Text`, {
             parameters: [{ universe: 'string' }],

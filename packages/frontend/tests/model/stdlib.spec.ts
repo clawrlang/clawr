@@ -27,6 +27,38 @@ function compile(source: string, includeStdlib = false) {
 }
 
 describe('standard library declarations', () => {
+    it('exposes an extensible tritfield binary codec and hides runtime helpers', () => {
+        expect(() =>
+            compile(`
+                func roundtrip(_ codec: ref TritfieldBinaryCodec, _ value: tritfield) -> tritfield {
+                    return codec.decode(codec.encode(value))
+                }
+                @main {
+                    const codec: ref InterleavedTritPairs = {InterleavedTritPairs.new()}
+                    const value = roundtrip(codec, 0tT01)
+                }
+            `),
+        ).not.toThrow()
+        for (const expression of [
+            'encodeInterleavedTritPairs(0tT01)',
+            'decodeInterleavedTritPairs(0b000111)',
+        ]) {
+            expect(() =>
+                compile(`@main { const value = ${expression} }`),
+            ).toThrow(/unknown function|Function declaration not found/)
+        }
+        for (const expression of ['codec.encode(0b01)', 'codec.decode(0t01)']) {
+            expect(() =>
+                compile(`
+                    @main {
+                        const codec: ref InterleavedTritPairs = {InterleavedTritPairs.new()}
+                        ${expression}
+                    }
+                `),
+            ).toThrow()
+        }
+    })
+
     it('exposes variable binary integer codecs while hiding LEB128 helpers', () => {
         expect(() =>
             compile(`

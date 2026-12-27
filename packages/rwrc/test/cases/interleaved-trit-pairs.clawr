@@ -1,0 +1,34 @@
+service FixedTritCodec: TritfieldBinaryCodec {
+    func encode(_ value: tritfield) -> bitfield { return 0b11 }
+    func decode(_ bits: bitfield) -> tritfield { return 0t1 }
+init:
+    func new() => {}
+}
+
+func encodeTrits(_ codec: ref TritfieldBinaryCodec, _ value: tritfield) -> bitfield {
+    return codec.encode(value)
+}
+
+func decodeTrits(_ codec: ref TritfieldBinaryCodec, _ value: bitfield) -> tritfield {
+    return codec.decode(value)
+}
+
+@main {
+    const codec: ref InterleavedTritPairs = {InterleavedTritPairs.new()}
+    print(encodeTrits(codec, 0tT01) == 0b000111)
+    print(decodeTrits(codec, 0b000111) == 0tT01)
+    print(codec.encode(0tT) == 0b00 && codec.encode(0t0) == 0b01 && codec.encode(0t1) == 0b11)
+    print(codec.encode(tritfield("")) == bitfield(""))
+    print(codec.decode(bitfield("")) == tritfield(""))
+    print(codec.decode(0x1C) == 0tT01T)
+    const output = newMemoryBitfieldOutput()
+    const bits = codec.encode(0tT01)
+    output.write(fieldSlice(bits, 0, 3))
+    output.write(fieldSlice(bits, 3, 3))
+    const input = newMemoryBitfieldInput(output.result())
+    print(codec.decode(readBitfieldExactly(input, count: 6)) == 0tT01)
+    input.close()
+    output.close()
+    const fixed: ref FixedTritCodec = {FixedTritCodec.new()}
+    print(encodeTrits(fixed, 0tT) == 0b11 && decodeTrits(fixed, 0b00) == 0t1)
+}

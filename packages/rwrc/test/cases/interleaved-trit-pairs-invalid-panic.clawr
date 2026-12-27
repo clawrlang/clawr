@@ -1,0 +1,4 @@
+@main {
+    const codec: ref InterleavedTritPairs = {InterleavedTritPairs.new()}
+    codec.decode(0b001011)
+}

@@ -209,6 +209,43 @@ describe('bitfield file streams', () => {
     })
 })
 
+describe('interleaved trit-pair file interoperability', () => {
+    test('preserves pair order and explicit padding across split writes', async () => {
+        const directory = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'clawr-trit-pairs-io-'),
+        )
+        try {
+            fs.writeFileSync(
+                path.join(directory, 'external.bin'),
+                Buffer.from([0x1c, 0x55]),
+            )
+            const fixture = path.join(
+                __dirname,
+                'io/interleaved-trit-pairs.clawr',
+            )
+            expect(
+                await exec(
+                    RWRC_PATH,
+                    ['build', fixture, '-o', directory],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: '', stderr: '' })
+            expect(
+                await exec(
+                    path.join(directory, 'interleaved-trit-pairs'),
+                    [],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: 'true\n'.repeat(3), stderr: '' })
+            expect(fs.readFileSync(path.join(directory, 'result.bin'))).toEqual(
+                Buffer.from([0x1c]),
+            )
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true })
+        }
+    })
+})
+
 describe('signed binary file interoperability', () => {
     test('preserves adjacent non-octet-aligned signed values', async () => {
         const directory = fs.mkdtempSync(

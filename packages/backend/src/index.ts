@@ -188,14 +188,16 @@ export function lower(json: string): string {
             returnType: { universe: 'string' },
         })
     }
-    registerSignature('encodeUnsignedBinaryInteger', {
-        parameters: [{ universe: 'integer' }, { universe: 'integer' }],
-        returnType: { universe: 'bitfield' },
-    })
-    registerSignature('decodeUnsignedBinaryInteger', {
-        parameters: [{ universe: 'bitfield' }],
-        returnType: { universe: 'integer' },
-    })
+    for (const codec of ['Unsigned', 'TwosComplement']) {
+        registerSignature(`encode${codec}BinaryInteger`, {
+            parameters: [{ universe: 'integer' }, { universe: 'integer' }],
+            returnType: { universe: 'bitfield' },
+        })
+        registerSignature(`decode${codec}BinaryInteger`, {
+            parameters: [{ universe: 'bitfield' }],
+            returnType: { universe: 'integer' },
+        })
+    }
     for (const [prefix, limit] of [
         ['Unsigned', 'unsigned'],
         ['Signed', 'signed'],

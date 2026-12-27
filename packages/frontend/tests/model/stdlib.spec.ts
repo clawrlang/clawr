@@ -77,6 +77,8 @@ describe('standard library declarations', () => {
                 @main {
                     const codec: ref UnsignedBinaryInteger = {UnsignedBinaryInteger.new()}
                     const value = roundtrip(codec, 5)
+                    const signedCodec: ref TwosComplementBinaryInteger = {TwosComplementBinaryInteger.new()}
+                    const signedValue = roundtrip(signedCodec, -3)
                 }
             `),
         ).not.toThrow()
@@ -90,6 +92,14 @@ describe('standard library declarations', () => {
                 '@main { const value = decodeUnsignedBinaryInteger(0b101) }',
             ),
         ).toThrow(/unknown function|Function declaration not found/)
+        for (const expression of [
+            'encodeTwosComplementBinaryInteger(-3, 5)',
+            'decodeTwosComplementBinaryInteger(0b11101)',
+        ]) {
+            expect(() =>
+                compile(`@main { const value = ${expression} }`),
+            ).toThrow(/unknown function|Function declaration not found/)
+        }
         expect(() =>
             compile(`
                 @main {

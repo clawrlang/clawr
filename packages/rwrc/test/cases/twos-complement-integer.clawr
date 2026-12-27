@@ -1,0 +1,32 @@
+func encodeNumber(_ codec: ref BinaryIntegerCodec, _ value: integer, width: integer) -> bitfield {
+    return codec.encode(value, width: width)
+}
+
+func decodeNumber(_ codec: ref BinaryIntegerCodec, _ bits: bitfield) -> integer {
+    return codec.decode(bits)
+}
+
+@main {
+    const codec: ref TwosComplementBinaryInteger = {TwosComplementBinaryInteger.new()}
+    print(encodeNumber(codec, -3, width: 5) == 0b11101)
+    print(decodeNumber(codec, 0b11101) == -3)
+    print(codec.encode(-16, width: 5) == 0b10000)
+    print(codec.encode(15, width: 5) == 0b01111)
+    print(codec.encode(-1, width: 1) == 0b1)
+    print(codec.decode(0b0) == 0 && codec.decode(0b1) == -1)
+    print(codec.decode(0xFFFFFFFFFFFFFFFF) == -1)
+    print(codec.encode(-9223372036854775808, width: 64) == 0x8000000000000000)
+    print(codec.decode(0x8000000000000000) == -9223372036854775808)
+    const output = newMemoryBitfieldOutput()
+    output.write(codec.encode(-3, width: 3))
+    output.write(codec.encode(-54, width: 8))
+    output.write(codec.encode(-15, width: 5))
+    const block = output.result()
+    print(block == 0xB951)
+    output.close()
+    const input = newMemoryBitfieldInput(block)
+    print(codec.decode(readBitfieldExactly(input, count: 3)) == -3)
+    print(codec.decode(readBitfieldExactly(input, count: 8)) == -54)
+    print(codec.decode(readBitfieldExactly(input, count: 5)) == -15)
+    input.close()
+}

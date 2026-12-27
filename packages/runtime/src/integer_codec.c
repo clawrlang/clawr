@@ -4,25 +4,30 @@
 #include <stdlib.h>
 #include <string.h>
 
-__attribute__((visibility("default")))
-Field *encodeUnsignedBinaryInteger(Integer *value, Integer *width) {
+static Field *encodeBinaryInteger(Integer *value, Integer *width, bool isSigned) {
   if (!value || !width)
-    panic("Unsigned binary encoding requires a value and width");
-  if (Integer¸compare(value, &Integer¸zero) < 0)
+    panic(isSigned ? "Two's-complement encoding requires a value and width"
+                   : "Unsigned binary encoding requires a value and width");
+  bool negative = Integer¸compare(value, &Integer¸zero) < 0;
+  if (!isSigned && negative)
     panic("Unsigned binary encoding requires a non-negative value");
   size_t count = Field¸sizeInteger(width);
   if (!count)
-    panic("Unsigned binary encoding requires a positive width");
+    panic(isSigned ? "Two's-complement encoding requires a positive width"
+                   : "Unsigned binary encoding requires a positive width");
 
   char *lanes = malloc(count);
   if (!lanes)
-    panic("Out of memory encoding an unsigned binary integer");
-  memset(lanes, '0', count);
+    panic(isSigned ? "Out of memory encoding a two's-complement integer"
+                   : "Out of memory encoding an unsigned binary integer");
+  memset(lanes, negative ? '1' : '0', count);
   Integer *remaining = retainRC(value);
   mutateRC(remaining);
   Integer *one = Integer¸fromInt64(1);
+  Integer *minusOne = negative ? Integer¸fromInt64(-1) : NULL;
+  Integer *extension = negative ? minusOne : &Integer¸zero;
   size_t i = count;
-  while (i > 0 && Integer¸compare(remaining, &Integer¸zero) != 0) {
+  while (i > 0 && Integer¸compare(remaining, extension) != 0) {
     digit_t bit = Integer·divide(remaining, 2);
     if (bit == -1) {
       // Balanced digits can produce a ceiling quotient and remainder -1.
@@ -30,12 +35,16 @@ Field *encodeUnsignedBinaryInteger(Integer *value, Integer *width) {
       bit = 1;
     }
     if (bit != 0 && bit != 1)
-      panic("Invalid unsigned binary integer remainder");
+      panic(isSigned ? "Invalid two's-complement integer remainder"
+                     : "Invalid unsigned binary integer remainder");
     lanes[--i] = bit ? '1' : '0';
   }
-  if (Integer¸compare(remaining, &Integer¸zero) != 0)
-    panic("Unsigned binary value does not fit the width");
+  if (Integer¸compare(remaining, extension) != 0 ||
+      (isSigned && (lanes[0] == '1') != negative))
+    panic(isSigned ? "Two's-complement value does not fit the width"
+                   : "Unsigned binary value does not fit the width");
   releaseRC(one);
+  releaseRC(minusOne);
   releaseRC(remaining);
   String *text = String¸fromBytes(lanes, count);
   free(lanes);
@@ -44,11 +53,12 @@ Field *encodeUnsignedBinaryInteger(Integer *value, Integer *width) {
   return result;
 }
 
-__attribute__((visibility("default")))
-Integer *decodeUnsignedBinaryInteger(Field *bits) {
+static Integer *decodeBinaryInteger(Field *bits, bool isSigned) {
   if (!bits || bits->kind != FIELD_BINARY || !bits->length)
-    panic("Unsigned binary decoding requires a nonempty binary field");
-  Integer *value = Integer¸fromInt64(0);
+    panic(isSigned ? "Two's-complement decoding requires a nonempty binary field"
+                   : "Unsigned binary decoding requires a nonempty binary field");
+  Integer *value = Integer¸fromInt64(
+      isSigned && Field¸lane(bits, 0) == c_true ? -1 : 0);
   Integer *two = Integer¸fromInt64(2);
   Integer *one = Integer¸fromInt64(1);
   for (size_t i = 0; i < bits->length; i++) {
@@ -64,6 +74,26 @@ Integer *decodeUnsignedBinaryInteger(Field *bits) {
   releaseRC(two);
   releaseRC(one);
   return value;
+}
+
+__attribute__((visibility("default")))
+Field *encodeUnsignedBinaryInteger(Integer *value, Integer *width) {
+  return encodeBinaryInteger(value, width, false);
+}
+
+__attribute__((visibility("default")))
+Integer *decodeUnsignedBinaryInteger(Field *bits) {
+  return decodeBinaryInteger(bits, false);
+}
+
+__attribute__((visibility("default")))
+Field *encodeTwosComplementBinaryInteger(Integer *value, Integer *width) {
+  return encodeBinaryInteger(value, width, true);
+}
+
+__attribute__((visibility("default")))
+Integer *decodeTwosComplementBinaryInteger(Field *bits) {
+  return decodeBinaryInteger(bits, true);
 }
 
 static Field *encodeLEB128(Integer *value, bool isSigned) {

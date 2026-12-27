@@ -1,0 +1,4 @@
+@main {
+    const codec: ref TwosComplementBinaryInteger = {TwosComplementBinaryInteger.new()}
+    codec.encode(16, width: 5)
+}

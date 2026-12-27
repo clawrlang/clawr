@@ -1,0 +1,4 @@
+@main {
+    const codec: ref TwosComplementBinaryInteger = {TwosComplementBinaryInteger.new()}
+    codec.decode(bitfield(""))
+}

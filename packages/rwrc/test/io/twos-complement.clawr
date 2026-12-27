@@ -1,0 +1,15 @@
+@main {
+    const codec: ref TwosComplementBinaryInteger = {TwosComplementBinaryInteger.new()}
+    const output = openBitfieldFileOutput("result.bin")
+    output.write(codec.encode(-3, width: 3))
+    output.write(codec.encode(-54, width: 8))
+    output.write(codec.encode(-15, width: 5))
+    output.close()
+
+    const input = openBitfieldFileInput("external.bin")
+    print(codec.decode(readBitfieldExactly(input, count: 3)) == -3)
+    print(codec.decode(readBitfieldExactly(input, count: 8)) == -54)
+    print(codec.decode(readBitfieldExactly(input, count: 5)) == -15)
+    print(readBitfieldExactly(input, count: 8) == 0x80)
+    input.close()
+}

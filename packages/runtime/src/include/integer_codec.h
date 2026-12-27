@@ -8,6 +8,10 @@
 Field *encodeUnsignedBinaryInteger(Integer *value, Integer *width);
 Integer *decodeUnsignedBinaryInteger(Field *bits);
 
+/// Signed two's-complement equivalent; values must fit the given width.
+Field *encodeTwosComplementBinaryInteger(Integer *value, Integer *width);
+Integer *decodeTwosComplementBinaryInteger(Field *bits);
+
 /// Canonical unsigned LEB128, using MSB-first binary octets. Decoding consumes
 /// exactly one nonempty encoding; malformed or non-minimal encodings panic.
 Field *encodeUnsignedLEB128(Integer *value);

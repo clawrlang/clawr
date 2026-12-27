@@ -209,6 +209,40 @@ describe('bitfield file streams', () => {
     })
 })
 
+describe('signed binary file interoperability', () => {
+    test('preserves adjacent non-octet-aligned signed values', async () => {
+        const directory = fs.mkdtempSync(
+            path.join(os.tmpdir(), 'clawr-twos-complement-io-'),
+        )
+        try {
+            fs.writeFileSync(
+                path.join(directory, 'external.bin'),
+                Buffer.from([0xb9, 0x51, 0x80]),
+            )
+            const fixture = path.join(__dirname, 'io/twos-complement.clawr')
+            expect(
+                await exec(
+                    RWRC_PATH,
+                    ['build', fixture, '-o', directory],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: '', stderr: '' })
+            expect(
+                await exec(
+                    path.join(directory, 'twos-complement'),
+                    [],
+                    directory,
+                ),
+            ).toMatchObject({ code: 0, stdout: 'true\n'.repeat(4), stderr: '' })
+            expect(fs.readFileSync(path.join(directory, 'result.bin'))).toEqual(
+                Buffer.from([0xb9, 0x51]),
+            )
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true })
+        }
+    })
+})
+
 describe('signed LEB128 file interoperability', () => {
     test('writes standard octets and reads independently supplied values', async () => {
         const directory = fs.mkdtempSync(

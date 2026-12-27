@@ -232,10 +232,25 @@ export class Scope {
     }
 
     functionDeclaration(name: FunctionName): FunctionDeclaration | undefined {
-        return (
-            this.rootScope.functionDeclaration(name.toString()) ??
-            this.parentScope?.functionDeclaration(name)
+        const local = this.rootScope.functionDeclaration(name.toString())
+        if (local) return local
+        const parent = this.parentScope
+        const inherited = parent?.functionDeclaration(name)
+        if (
+            parent &&
+            parent.rootScope !== this.rootScope &&
+            inherited?.annotations.includes('@helper') &&
+            parent.isStandardLibraryScope()
         )
+            return undefined
+        return inherited
+    }
+
+    isStandardLibraryScope(): boolean {
+        let scope: Scope = this
+        while (scope.parentScope?.rootScope === scope.rootScope)
+            scope = scope.parentScope
+        return scope.namespace === 'clawr'
     }
 
     extensionDeclarations(name: TypeName): ExtensionDeclaration[] {

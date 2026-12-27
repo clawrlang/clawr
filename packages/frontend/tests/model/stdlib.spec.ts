@@ -27,6 +27,145 @@ function compile(source: string, includeStdlib = false) {
 }
 
 describe('standard library declarations', () => {
+    it('hides stdlib helper functions at the program scope boundary', () => {
+        const stdlib = createStandardLibraryScope()
+        const name = FunctionName.create({
+            baseName: 'laneStreamCheckCount',
+            arity: 1,
+            labels: [],
+        })
+        const program = Scope.createRoot(stdlib)
+        expect(stdlib.functionDeclaration(name)?.annotations).toContain(
+            '@helper',
+        )
+        expect(
+            stdlib.createChildScope().functionDeclaration(name),
+        ).toBeDefined()
+        expect(program.functionDeclaration(name)).toBeUndefined()
+        expect(
+            program.createChildScope().functionDeclaration(name),
+        ).toBeUndefined()
+        expect(
+            Scope.createRoot(stdlib.createChildScope()).functionDeclaration(
+                name,
+            ),
+        ).toBeUndefined()
+    })
+
+    it('can infer a public stdlib function using an internal helper', () => {
+        const stdlib = Scope.createRoot(undefined, 'clawr')
+        ModuleParser.create({ scope: stdlib })
+            .parse(
+                TokenStream.read(`
+                    @helper func internal() -> integer => 3
+                    func published() => internal()
+                    service Example { func published() => internal() }
+                `),
+            )
+            .toCIR({ scope: stdlib })
+        const program = Scope.createRoot(stdlib)
+        expect(() =>
+            ModuleParser.create({ scope: program })
+                .parse(
+                    TokenStream.read(`
+                        func internal() -> string => "user shadow"
+                        func use(_ value: ref Example) -> integer => value.published()
+                        @main { const result: integer = published() }
+                    `),
+                )
+                .toCIR({ scope: program }),
+        ).not.toThrow()
+    })
+
+    it('does not impose package visibility on non-stdlib helper functions', () => {
+        const outer = Scope.createRoot()
+        ModuleParser.create({ scope: outer })
+            .parse(TokenStream.read('@helper func ownHelper() -> integer => 3'))
+            .toCIR({ scope: outer })
+        const program = Scope.createRoot(outer)
+        expect(() =>
+            ModuleParser.create({ scope: program })
+                .parse(TokenStream.read('@main { const result = ownHelper() }'))
+                .toCIR({ scope: program }),
+        ).not.toThrow()
+    })
+
+    it.each([
+        'readFileBits(openBitfieldFileInput("x"), maxLanes: 1)',
+        'writeFileBits(openBitfieldFileOutput("x"), value: 0b1)',
+        'closeBitfieldFileInput(openBitfieldFileInput("x"))',
+        'closeBitfieldFileOutput(openBitfieldFileOutput("x"))',
+        'readMemoryBits(newMemoryBitfieldInput(0b1), maxLanes: 1)',
+        'readMemoryTrits(newMemoryTritfieldInput(0t1), maxLanes: 1)',
+        'writeMemoryBits(newMemoryBitfieldOutput(), value: 0b1)',
+        'writeMemoryTrits(newMemoryTritfieldOutput(), value: 0t1)',
+        'closeMemoryBitfieldInput(newMemoryBitfieldInput(0b1))',
+        'closeMemoryBitfieldOutput(newMemoryBitfieldOutput())',
+        'closeMemoryTritfieldInput(newMemoryTritfieldInput(0t1))',
+        'closeMemoryTritfieldOutput(newMemoryTritfieldOutput())',
+        'memoryBitfieldResult(newMemoryBitfieldOutput())',
+        'memoryTritfieldResult(newMemoryTritfieldOutput())',
+        'laneStreamCheckCount(1)',
+        'laneStreamCheckRead(1, maxLanes: 1)',
+    ])('rejects direct calls to the stdlib helper %s', (call) => {
+        expect(() => compile(`@main { ${call} }`)).toThrow(
+            'Function declaration not found',
+        )
+    })
+
+    it('rejects helpers in expressions while allowing local shadows', () => {
+        expect(() =>
+            compile(
+                '@main { const result = readMemoryBits(newMemoryBitfieldInput(0b1), maxLanes: 1) }',
+            ),
+        ).toThrow(/unknown function|Function declaration not found/)
+        expect(() =>
+            compile('func run() { laneStreamCheckCount(1) } @main { run() }'),
+        ).toThrow('Function declaration not found')
+        const result = compile(`
+            func laneStreamCheckCount(_ count: integer) {}
+            func readMemoryBits(_ input: ref MemoryBitfieldInput, maxLanes: integer) -> bitfield {
+                return 0b10
+            }
+            @main {
+                laneStreamCheckCount(1)
+                const result = readMemoryBits(newMemoryBitfieldInput(0b1), maxLanes: 1)
+            }
+        `)
+        expect(result.startBlock?.[0]).toMatchObject({
+            kind: 'CALL',
+            name: { baseName: 'laneStreamCheckCount' },
+        })
+        expect(result.startBlock?.[0]).not.toHaveProperty('name.namespace')
+    })
+
+    it('keeps helper calls in stdlib CIR and preserves public stream APIs', () => {
+        const result = compile(
+            `@main {
+                const memory = newMemoryBitfieldOutput()
+                memory.write(0b101)
+                const file = openBitfieldFileInput("x")
+                const bits = readBitfieldExactly(file, count: 1)
+                file.close()
+                const octets = openOctetInput("x")
+                readOctets(octets, count: 1)
+                closeOctetInput(octets)
+            }`,
+            true,
+        )
+        const declarations = JSON.stringify(result.declarations)
+        expect(declarations).toContain('"baseName":"readFileBits"')
+        expect(declarations).toContain('"baseName":"writeMemoryBits"')
+        expect(declarations).toContain('"baseName":"laneStreamCheckCount"')
+        expect(
+            result.declarations?.some(
+                (declaration) =>
+                    declaration.kind === 'FUNCTION_DECL' &&
+                    declaration.baseName === 'readFileBits',
+            ),
+        ).toBe(false)
+    })
+
     it('resolves opaque builder calls and primitive contributions without redeclaring the runtime type', () => {
         const result = compile(`extern func text() -> string
         @main {

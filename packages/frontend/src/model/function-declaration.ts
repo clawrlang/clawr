@@ -25,6 +25,8 @@ import { SemanticErrorResult, SemanticResult } from '@/tools/source-result'
 import * as cir from '@clawr/cir'
 
 export class FunctionDeclaration implements Declaration {
+    private standardLibraryScope?: Scope
+
     private constructor(
         public readonly annotations: string[],
         public readonly baseName: string,
@@ -87,6 +89,7 @@ export class FunctionDeclaration implements Declaration {
             throw new Error(
                 `unable to infer isolation level for ${this.baseName}`,
             )
+        context = this.inferenceContext(context)
         const scope = this.scopeAddingParameters(context)
         if (scope.isError) return scope
         return this.implementation.expression.isolationLevel({
@@ -126,6 +129,7 @@ export class FunctionDeclaration implements Declaration {
         if (this.result)
             return Result.value(context.scope.canonicalType(this.result.type))
         if (this.implementation.kind === 'implicit-return') {
+            context = this.inferenceContext(context)
             const scope = this.scopeAddingParameters(context)
             if (scope.isError) return scope
             return this.implementation.expression.currentValue(
@@ -136,7 +140,15 @@ export class FunctionDeclaration implements Declaration {
     }
 
     registerDeclaration(context: Context): void {
+        if (context.scope.isStandardLibraryScope())
+            this.standardLibraryScope = context.scope
         context.scope.rootScope.addFunctionDeclaration(this)
+    }
+
+    private inferenceContext(context: Context): Context {
+        return this.standardLibraryScope
+            ? { ...context, scope: this.standardLibraryScope }
+            : context
     }
 
     emitDeclaration(context: Context): SemanticResult {
@@ -207,6 +219,8 @@ export class FunctionDeclaration implements Declaration {
     emitMethod(
         context: Context,
     ): SemanticResult<cir.Declaration & { kind: 'FUNCTION_DECL' }> {
+        if (context.scope.isStandardLibraryScope())
+            this.standardLibraryScope = context.scope
         const annotations = this.validateAnnotations()
         if (annotations.isError) return annotations
 

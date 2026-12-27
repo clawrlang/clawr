@@ -18,6 +18,7 @@
 #include "real.h"
 #include "panic.h"
 #include "refc.h"
+#include "single_byte_codec.h"
 #include "utf8_codec.h"
 
 static void print(void *value) {

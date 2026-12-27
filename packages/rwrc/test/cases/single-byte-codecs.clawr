@@ -1,0 +1,19 @@
+func encodeText(_ codec: ref BinaryTextCodec, _ value: string) -> bitfield {
+    return codec.encode(value)
+}
+
+func decodeText(_ codec: ref BinaryTextCodec, _ value: bitfield) -> string {
+    return codec.decode(value)
+}
+
+@main {
+    const ascii: ref ASCII = {ASCII.new()}
+    const latin: ref Latin1 = {Latin1.new()}
+    const utf8: ref UTF8 = {UTF8.new()}
+    print(encodeText(ascii, "A\u0000\u007F") == 0x41007F)
+    print(utf8.encode(decodeText(ascii, 0x41007F)) == 0x41007F)
+    print(encodeText(latin, "A\u0000\u0080\u009F\u00A0åÿ") == 0x4100809FA0E5FF)
+    print(utf8.encode(decodeText(latin, 0x00809FA0E5FF)) == 0x00C280C29FC2A0C3A5C3BF)
+    print(ascii.encode(ascii.decode(bitfield(""))) == bitfield(""))
+    print(latin.encode(latin.decode(bitfield(""))) == bitfield(""))
+}

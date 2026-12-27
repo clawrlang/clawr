@@ -178,14 +178,16 @@ export function lower(json: string): string {
         }
     }
     registerSignatures(cir.declarations ?? [])
-    registerSignature('encodeUTF8Text', {
-        parameters: [{ universe: 'string' }],
-        returnType: { universe: 'bitfield' },
-    })
-    registerSignature('decodeUTF8Text', {
-        parameters: [{ universe: 'bitfield' }],
-        returnType: { universe: 'string' },
-    })
+    for (const codec of ['UTF8', 'ASCII', 'Latin1']) {
+        registerSignature(`encode${codec}Text`, {
+            parameters: [{ universe: 'string' }],
+            returnType: { universe: 'bitfield' },
+        })
+        registerSignature(`decode${codec}Text`, {
+            parameters: [{ universe: 'bitfield' }],
+            returnType: { universe: 'string' },
+        })
+    }
     const jsonBuffer: cir.ValueSet = {
         universe: 'rc-type',
         namespace: 'clawr',

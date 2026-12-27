@@ -27,7 +27,7 @@ function compile(source: string, includeStdlib = false) {
 }
 
 describe('standard library declarations', () => {
-    it('exposes an extensible binary text codec while hiding UTF-8 runtime helpers', () => {
+    it('exposes binary text codecs while hiding their runtime helpers', () => {
         expect(() =>
             compile(`
                 func encode(_ codec: ref BinaryTextCodec, _ text: string) -> bitfield {
@@ -37,6 +37,10 @@ describe('standard library declarations', () => {
                     const codec: ref UTF8 = {UTF8.new()}
                     const bits = encode(codec, "hello")
                     const text: string = codec.decode(bits)
+                    const ascii: ref ASCII = {ASCII.new()}
+                    const latin: ref Latin1 = {Latin1.new()}
+                    const a = encode(ascii, "hello")
+                    const b = encode(latin, "å")
                 }
             `),
         ).not.toThrow()
@@ -46,6 +50,16 @@ describe('standard library declarations', () => {
         expect(() =>
             compile('@main { const value = decodeUTF8Text(0x41) }'),
         ).toThrow(/unknown function|Function declaration not found/)
+        for (const name of ['encodeASCIIText', 'encodeLatin1Text']) {
+            expect(() =>
+                compile(`@main { const value = ${name}("x") }`),
+            ).toThrow(/unknown function|Function declaration not found/)
+        }
+        for (const name of ['decodeASCIIText', 'decodeLatin1Text']) {
+            expect(() =>
+                compile(`@main { const value = ${name}(0x41) }`),
+            ).toThrow(/unknown function|Function declaration not found/)
+        }
         expect(() =>
             compile(`
                 @main {

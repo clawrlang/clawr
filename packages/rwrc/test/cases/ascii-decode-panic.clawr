@@ -1,0 +1,4 @@
+@main {
+    const codec: ref ASCII = {ASCII.new()}
+    codec.decode(0x80)
+}

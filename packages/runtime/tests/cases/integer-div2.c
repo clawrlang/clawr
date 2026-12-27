@@ -13,7 +13,7 @@ int main() {
   printf("remainder::%lld\n", remainder);
   releaseRC(dividend);
 
-  // Rounding up
+  // An intermediate carry must not round the final quotient up.
   dividend = integerWithDigits(2, 5, 1);
   remainder = Integer·divide(dividend, 10);
   printf("quotient::");
@@ -37,7 +37,7 @@ int main() {
   printf("remainder::%lld\n", remainder);
   releaseRC(dividend);
 
-  // Rounding down
+  // An intermediate carry must not round the final quotient down.
   dividend = integerWithDigits(2, -5, -1);
   remainder = Integer·divide(dividend, 10);
   printf("quotient::");

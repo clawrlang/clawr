@@ -87,6 +87,9 @@ void Integer·toggleSign(Integer *const self);
 
 void printDigits(Integer *integer);
 
+/// @brief Divide in place, truncating toward zero and returning the remainder.
+/// The remainder has the dividend's sign and magnitude less than the divisor.
+/// Panics on division by zero.
 digit_t Integer·divide(Integer *dividend, digit_t divisor);
 
 /// @brief Add two integers, returning a new owned result

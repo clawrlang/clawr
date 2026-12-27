@@ -4,6 +4,7 @@
 #include "hash.h"
 #include "panic.h"
 #include <ctype.h>
+#include <stdbool.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -346,105 +347,73 @@ __attribute__((visibility("default"))) void printDigits(Integer *integer) {
   printf("]\n");
 }
 
+static void trimLeadingZeros(Integer *self);
+
 __attribute__((visibility("default"))) digit_t Integer·divide(Integer *self,
                                                               digit_t divisor) {
-
-  /*
-  This is the normal division algorithm, except the digits are balanced (half
-  are negative) and much bigger than 0-9.
-
-  For each digit in the dividend, we check how many times the divisor fits.
-  That becomes our next quotient digit. Then we subtract the quotient times
-  the divisor as normal before moving on with the next digit.
-
-  This time, however, we need to maintain a remainder around ±divisor / 2.
-  Because some digits are negative, if we allow a too high or too low
-  (negative) remainder, when the next digit (or future digits) is brought in,
-  the division will result in a two-digit quotient which is problematic to
-  add in a single position of the result.
-  */
-
   if (divisor == 0)
     panic("Division by zero!");
   if (self->digits->count == 0)
     return 0;
 
+  int dividendSign = 0;
+  for (size_t i = self->digits->count; i > 0; i--) {
+    digit_t digit = ARRAY_ELEMENT_AT(i - 1, self->digits, digit_t);
+    if (digit != 0) {
+      dividendSign = digit < 0 ? -1 : 1;
+      break;
+    }
+  }
   mutateRC(self->digits);
 
-  if (divisor < 0) {
-    for (size_t i = 0; i < self->digits->count; i++) {
-      ARRAY_ELEMENT_AT(i, self->digits, digit_t) =
-          -ARRAY_ELEMENT_AT(i, self->digits, digit_t);
-    }
-    return Integer·divide(self, -divisor);
-  }
-
-  // The maximum (positive) remainder allowed.
-  const __int128_t D_h = ((__int128_t)divisor + 1) / 2;
-  __int128_t remainder = 0;
-
-  // Process each digit from most significant down (but wait to handle the
-  // least significant digit, as it follows different rules).
-  for (size_t i = self->digits->count - 1; i > 0; i--) {
-
-    // “Shift” remainder left and bring in next dividend digit
+  const __int128 magnitude = divisor < 0 ? -(__int128)divisor : divisor;
+  __int128 remainder = 0;
+  for (size_t i = self->digits->count; i > 0; i--) {
     remainder = remainder * BASE +
-                (__int128_t)ARRAY_ELEMENT_AT(i, self->digits, digit_t);
-
-    // the next quotient digit. Adjusted if the remainder is too far from zero.
-    __int128_t q = remainder / divisor;
-    remainder -= q * divisor;
-
-    // Remainder must be in the range [-D_h, D_h]. Add or remove the
-    // divisor if the value is too large. Add or remove 1 from q to
-    // compensate.
-    if (remainder > D_h) {
-      q += 1;
-      remainder -= divisor;
-    } else if (remainder < -D_h) {
-      q -= 1;
-      remainder += divisor;
-    } else if (remainder == D_h || remainder == -D_h) {
-      for (size_t j = i - 1; j < SIZE_MAX; j--) {
-        digit_t d = ARRAY_ELEMENT_AT(j, self->digits, digit_t);
-        if (d == 0)
-          continue;
-
-        if (remainder == D_h && d > 0) {
-          q += 1;
-          remainder -= divisor;
+                (__int128)ARRAY_ELEMENT_AT(i - 1, self->digits, digit_t);
+    __int128 quotient = remainder / magnitude;
+    remainder %= magnitude;
+    if (i > 1) {
+      // Round intermediate remainders to keep the next quotient limb in range.
+      __int128 twice = remainder < 0 ? -2 * remainder : 2 * remainder;
+      bool adjust = twice > magnitude;
+      if (twice == magnitude && remainder != 0) {
+        for (size_t j = i - 1; j > 0; j--) {
+          digit_t next = ARRAY_ELEMENT_AT(j - 1, self->digits, digit_t);
+          if (next != 0) {
+            adjust = (next < 0) == (remainder < 0);
+            break;
+          }
         }
-        if (remainder == -D_h && d < 0) {
-          q -= 1;
-          remainder += divisor;
-        }
-        break;
+      }
+      if (adjust) {
+        int sign = remainder < 0 ? -1 : 1;
+        quotient += sign;
+        remainder -= sign * magnitude;
       }
     }
-
-    // Add the quotient digit to the result.
-    ARRAY_ELEMENT_AT(i, self->digits, digit_t) = q;
+    if (quotient < DIGIT_MIN || quotient > DIGIT_MAX)
+      panic("Integer division quotient digit is out of range");
+    ARRAY_ELEMENT_AT(i - 1, self->digits, digit_t) = (digit_t)quotient;
   }
 
-  // “Shift” remainder left and bring in the least significant digit
-  remainder =
-      remainder * BASE + (__int128_t)ARRAY_ELEMENT_AT(0, self->digits, digit_t);
-  ARRAY_ELEMENT_AT(0, self->digits, digit_t) = remainder / divisor;
-  remainder -= (__int128)divisor * ARRAY_ELEMENT_AT(0, self->digits, digit_t);
-
-  if (ARRAY_ELEMENT_AT(self->digits->count - 1, self->digits, digit_t) == 0) {
-    Array *truncatedDigits =
-        Array¸new(self->digits->count - 1, sizeof(digit_t));
-    for (size_t i = 0; i < truncatedDigits->count; i++) {
-      ARRAY_ELEMENT_AT(i, truncatedDigits, digit_t) =
-          ARRAY_ELEMENT_AT(i, self->digits, digit_t);
+  // Intermediate rounding can leave a remainder with the opposite sign.
+  if (remainder != 0 && ((remainder < 0) != (dividendSign < 0))) {
+    Integer *one = Integer¸fromInt64(1);
+    if (dividendSign > 0) {
+      Integer·decrement(self, one);
+      remainder += magnitude;
+    } else {
+      Integer·increment(self, one);
+      remainder -= magnitude;
     }
-
-    releaseRC(self->digits);
-    self->digits = truncatedDigits;
+    releaseRC(one);
   }
+  if (divisor < 0)
+    Integer·toggleSign(self);
+  trimLeadingZeros(self);
   return (digit_t)remainder;
-};
+}
 
 // ---------------------------------------------------------------------------
 // Static helpers for new arithmetic operations

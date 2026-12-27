@@ -30,7 +30,7 @@ static Field *encodeBinaryInteger(Integer *value, Integer *width, bool isSigned)
   while (i > 0 && Integer¸compare(remaining, extension) != 0) {
     digit_t bit = Integer·divide(remaining, 2);
     if (bit == -1) {
-      // Balanced digits can produce a ceiling quotient and remainder -1.
+      // Convert truncating division to floor division for negative values.
       Integer·decrement(remaining, one);
       bit = 1;
     }
